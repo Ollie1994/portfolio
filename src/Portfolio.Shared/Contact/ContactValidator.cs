@@ -47,7 +47,7 @@ public static class ContactValidator
         {
             errors.Add(new ValidationError(nameof(ContactRequest.Name), "Name must be a single line."));
         }
-        else if (name.EnumerateRunes().Any(IsNotAllowedInName) || HasStackedMarks(name))
+        else if (name.EnumerateRunes().Any(IsNotAllowedInName) || HasStackedMarks(name) || HasRepeatedVariationSelectors(name))
         {
             errors.Add(new ValidationError(nameof(ContactRequest.Name), "Name contains a character that isn't allowed."));
         }
@@ -104,7 +104,7 @@ public static class ContactValidator
                 $"Message must be {ContactLimits.MessageMaxLength} characters or fewer."));
         }
         else if (message.Any(c => (char.IsControl(c) && c is not ('\r' or '\n' or '\t')) || IsDirectionControl(c))
-            || HasTagsOutsideFlags(message))
+            || HasTagsOutsideFlags(message) || HasRepeatedVariationSelectors(message))
         {
             errors.Add(new ValidationError(nameof(ContactRequest.Message), "The message contains a character that isn't allowed."));
         }
@@ -141,22 +141,19 @@ public static class ContactValidator
 
     /// <summary>
     /// Shows nothing on screen: whitespace, control and format characters, the
-    /// characters Unicode says to ignore when displaying text, code points with no
-    /// character assigned, and the blank Braille pattern. A field made only of these is
-    /// blank, however long it is.
+    /// characters Unicode says to ignore when displaying text, and the blank Braille
+    /// pattern. A field made only of these is blank, however long it is.
+    ///
+    /// Not code points that are merely unassigned in the Unicode version this runtime
+    /// knows (.NET 8: Unicode 15.0). Those include the emoji added since, which phones
+    /// send (U+1FAE9 and the rest of Unicode 16 and 17), and a font without them draws
+    /// a box, not nothing. The unassigned code points reserved to be invisible are on
+    /// the ignorable list below.
     /// </summary>
     private static bool IsInvisible(Rune r) =>
-        Rune.IsWhiteSpace(r) || Rune.IsControl(r) || IsFormat(r) || IsDefaultIgnorable(r) || IsUnassigned(r) || IsDrawnBlank(r);
+        Rune.IsWhiteSpace(r) || Rune.IsControl(r) || IsFormat(r) || IsDefaultIgnorable(r) || IsDrawnBlank(r);
 
     private static bool IsFormat(Rune r) => Rune.GetUnicodeCategory(r) == UnicodeCategory.Format;
-
-    /// <summary>
-    /// Code points with no character assigned in the Unicode version this runtime
-    /// knows (.NET 8: Unicode 15.0). They have no glyph. A character added in a later
-    /// version counts here until the runtime moves on, the same in the browser and the
-    /// API, since both run .NET 8.
-    /// </summary>
-    private static bool IsUnassigned(Rune r) => Rune.GetUnicodeCategory(r) == UnicodeCategory.OtherNotAssigned;
 
     private static bool IsMark(Rune r) =>
         Rune.GetUnicodeCategory(r) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
@@ -191,20 +188,44 @@ public static class ContactValidator
 
     /// <summary>
     /// Variation selectors pick a form of the character before them: U+FE0F makes ❤
-    /// an emoji, and U+E0100 onwards pick variants of CJK ideographs.
+    /// an emoji, U+E0100 onwards pick variants of CJK ideographs, and Mongolian's own
+    /// free variation selectors (U+180B to U+180D, U+180F) pick letter forms in that
+    /// script. U+180E, the Mongolian vowel separator, is not one.
     /// </summary>
-    private static bool IsVariationSelector(Rune r) => r.Value is (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0100 and <= 0xE01EF);
+    private static bool IsVariationSelector(Rune r) =>
+        r.Value is (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0100 and <= 0xE01EF) or (>= 0x180B and <= 0x180D) or 0x180F;
 
     /// <summary>
-    /// In a name: control characters, unassigned code points, the blank Braille
-    /// pattern, and every format or ignorable character except the joiners and the
-    /// variation selectors that names with emoji or some scripts need. Each of the
-    /// rest can hide text in, or change the look of, the name shown when the message
-    /// is read. The cost is the flag emoji of England, Scotland and Wales, which are
-    /// built from tag characters.
+    /// A variation selector straight after another. Real text uses one at a time, after
+    /// the character it applies to; a run of them after one emoji shows as that emoji
+    /// alone while carrying a byte each, a known way to hide data in text.
+    /// </summary>
+    private static bool HasRepeatedVariationSelectors(string text)
+    {
+        var previousWasSelector = false;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var isSelector = IsVariationSelector(rune);
+            if (isSelector && previousWasSelector)
+            {
+                return true;
+            }
+
+            previousWasSelector = isSelector;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// In a name: control characters, the blank Braille pattern, and every format or
+    /// ignorable character except the joiners and the variation selectors that names
+    /// with emoji or some scripts need. Each of the rest can hide text in, or change
+    /// the look of, the name shown when the message is read. The cost is the flag
+    /// emoji of England, Scotland and Wales, which are built from tag characters.
     /// </summary>
     private static bool IsNotAllowedInName(Rune r) =>
-        Rune.IsControl(r) || IsUnassigned(r) || IsDrawnBlank(r)
+        Rune.IsControl(r) || IsDrawnBlank(r)
         || ((IsFormat(r) || IsDefaultIgnorable(r)) && !IsJoiner(r) && !IsVariationSelector(r));
 
     /// <summary>
@@ -269,41 +290,53 @@ public static class ContactValidator
     }
 
     /// <summary>
-    /// Tag characters (U+E0000 to U+E007F) only as the flag emoji of England,
-    /// Scotland and Wales use them: U+1F3F4, then tags, ended by the cancel tag
-    /// U+E007F. Anywhere else a run of tags is ASCII text hidden from view, invisible
-    /// in the portal but read by anything that processes the text, such as a tool
-    /// asked to summarise the messages (#109).
+    /// The three flag emoji built from tag characters: U+1F3F4, the tags spelling the
+    /// subdivision, then the cancel tag U+E007F. Only these: a tag sequence can spell
+    /// any ASCII text, so allowing any sequence after U+1F3F4 let a whole hidden
+    /// sentence pass as one black flag.
+    /// </summary>
+    private static readonly string[] TagFlagSubdivisions = ["gbeng", "gbsct", "gbwls"];
+
+    private static bool IsTag(Rune r) => r.Value is >= 0xE0000 and <= 0xE007F;
+
+    /// <summary>
+    /// Tag characters (U+E0000 to U+E007F) anywhere but in one of those three flags.
+    /// Elsewhere a run of tags is ASCII text hidden from view: invisible in the portal,
+    /// but read by anything that processes the text, such as a tool asked to summarise
+    /// the messages (#109).
     /// </summary>
     private static bool HasTagsOutsideFlags(string message)
     {
-        var inFlag = false;
-        var previous = 0;
+        var runes = message.EnumerateRunes().ToArray();
 
-        foreach (var rune in message.EnumerateRunes())
+        for (var i = 0; i < runes.Length; i++)
         {
-            var value = rune.Value;
-            if (value is >= 0xE0000 and <= 0xE007F)
+            if (!IsTag(runes[i]))
             {
-                // A tag continues a flag, or starts one right after the black flag;
-                // the flags only use U+E0020 onwards.
-                if ((!inFlag && previous != 0x1F3F4) || value < 0xE0020)
-                {
-                    return true;
-                }
-
-                inFlag = value != 0xE007F;
+                continue;
             }
-            else if (inFlag)
+
+            // Only as the start of a flag, right after the black flag, up to its cancel tag.
+            var cancel = Array.FindIndex(runes, i, r => r.Value == 0xE007F);
+            if (i == 0 || runes[i - 1].Value != 0x1F3F4 || cancel < 0)
             {
-                // A flag that never ended.
                 return true;
             }
 
-            previous = value;
+            var spelled = runes[i..cancel];
+            var subdivision = spelled.All(IsTag)
+                ? string.Concat(spelled.Select(r => (char)(r.Value - 0xE0000)))
+                : string.Empty;
+
+            if (!TagFlagSubdivisions.Contains(subdivision, StringComparer.Ordinal))
+            {
+                return true;
+            }
+
+            i = cancel;
         }
 
-        return inFlag;
+        return false;
     }
 
     /// <summary>
@@ -344,17 +377,62 @@ public static class ContactValidator
 
     /// <summary>
     /// The part after the @ in Latin letters only (#109): ASCII, and the accented
-    /// Latin letters of Swedish and other European domains (U+00C0 to U+024F, and
-    /// U+1E00 to U+1EFF for Vietnamese). A domain with a Cyrillic or Greek letter that
-    /// looks like a Latin one displays as another domain (micr, a Cyrillic o, soft.com
-    /// reads as Microsoft's), and a reply would go to whoever owns the lookalike.
+    /// letters European and Vietnamese domains use (<see cref="IsDomainLetter"/>). A
+    /// domain with a letter that looks like an ASCII one displays as another domain
+    /// (micr, a Cyrillic o, soft.com reads as Microsoft's), and a reply would go to
+    /// whoever owns the lookalike.
+    ///
+    /// An accent typed as a separate mark after its letter (decomposed, as some
+    /// systems paste it) is allowed too, up to two on a letter as Vietnamese needs,
+    /// from the list in <see cref="IsDomainAccent"/>. Normalising the text first would
+    /// be neater, but under InvariantGlobalization, as the browser runs, Normalize
+    /// returns the text unchanged, so the two sides would disagree.
     /// </summary>
     private static bool HasNonLatinDomain(string email)
     {
         var domain = email[(email.IndexOf('@', StringComparison.Ordinal) + 1)..];
-        return domain.EnumerateRunes().Any(r => !r.IsAscii && !IsLatinLetter(r));
+        var afterLetter = false;
+        var accentsOnLetter = 0;
+
+        foreach (var rune in domain.EnumerateRunes())
+        {
+            if (rune.IsAscii || IsDomainLetter(rune))
+            {
+                afterLetter = Rune.IsLetter(rune);
+                accentsOnLetter = 0;
+            }
+            else if (!afterLetter || !IsDomainAccent(rune) || ++accentsOnLetter > 2)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
-    private static bool IsLatinLetter(Rune r) =>
-        Rune.IsLetter(r) && r.Value is (>= 0x00C0 and <= 0x024F) or (>= 0x1E00 and <= 0x1EFF);
+    /// <summary>
+    /// The non-ASCII letters a domain may use: every letter of Latin-1; Latin
+    /// Extended-A except those that pass for an ASCII letter or appear in no domain
+    /// (dotless ı, kra ĸ, Ŀ and ŀ, ŉ, the Ĳ and ĳ ligature, long s ſ); Romanian ș and ț;
+    /// Welsh ẁ, ẃ and ẅ; capital ẞ; and the Vietnamese letters U+1EA0 to U+1EF9. Not the
+    /// rest of Latin Extended-B and Additional, which hold lookalikes such as the click
+    /// letter ǀ (a pipe, or an l). The cost: Turkish domains spelled with ı.
+    /// </summary>
+    private static bool IsDomainLetter(Rune r) => r.Value switch
+    {
+        >= 0x00C0 and <= 0x00FF => r.Value is not (0x00D7 or 0x00F7),
+        >= 0x0100 and <= 0x017F => r.Value is not (0x0131 or 0x0132 or 0x0133 or 0x0138 or 0x013F or 0x0140 or 0x0149 or 0x017F),
+        >= 0x0218 and <= 0x021B => true,
+        (>= 0x1E80 and <= 0x1E85) or 0x1E9E or (>= 0x1EA0 and <= 0x1EF9) => true,
+        _ => false,
+    };
+
+    /// <summary>
+    /// The accents those letters are made of, as separate combining marks: grave,
+    /// acute, circumflex, tilde, macron, breve, dot above, diaeresis, hook above, ring,
+    /// double acute, caron, horn, dot below, comma below, cedilla and ogonek.
+    /// </summary>
+    private static bool IsDomainAccent(Rune r) => r.Value is
+        (>= 0x0300 and <= 0x0304) or 0x0306 or 0x0307 or 0x0308 or 0x0309 or 0x030A or 0x030B or 0x030C
+        or 0x031B or 0x0323 or 0x0326 or 0x0327 or 0x0328;
 }
