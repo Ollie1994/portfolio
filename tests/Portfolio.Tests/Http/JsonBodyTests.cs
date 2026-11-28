@@ -39,6 +39,15 @@ public class JsonBodyTests
     }
 
     [Fact]
+    public async Task DeclaredLengthExactlyAtTheLimit_IsRead()
+    {
+        // The Content-Length check is the first one; at the limit it must still pass (#110).
+        var result = await ReadAsync(Utf8(ValidJson), declaredLength: ByteCount(ValidJson), limit: ByteCount(ValidJson));
+
+        Assert.Equal(JsonBodyStatus.Read, result.Status);
+    }
+
+    [Fact]
     public async Task OneByteOverTheLimit_WithNoDeclaredLength_IsTooLarge()
     {
         // A chunked body has no Content-Length, so only the bounded read catches it.

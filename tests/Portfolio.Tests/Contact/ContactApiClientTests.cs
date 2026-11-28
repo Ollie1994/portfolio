@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Portfolio.Client.Services;
 using Portfolio.Shared.Contact;
 
@@ -11,6 +12,9 @@ namespace Portfolio.Tests.Contact;
 /// </summary>
 public class ContactApiClientTests
 {
+    /// <summary>How the API reads a body (JsonBody): web defaults, property names in any case.</summary>
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
     private static readonly ContactRequest Request = new()
     {
         Name = "Ada Lovelace",
@@ -120,6 +124,24 @@ public class ContactApiClientTests
         Assert.Equal(ContactSendStatus.Failed, result.Status);
     }
 
+    [Fact]
+    public async Task Request_IsAJsonPostToTheRelativeApiAddress()
+    {
+        // The deploy check posts with curl, so this is what checks the client itself
+        // reaches the API (#110). A relative address resolves against the page's
+        // origin, which differs between local, previews and production; a fixed one
+        // would work in one place only.
+        var handler = new RecordingHandler();
+
+        await CreateClient(handler).SendAsync(Request);
+
+        Assert.Equal(HttpMethod.Post, handler.Method);
+        Assert.Equal(new Uri("https://example.test/api/contact"), handler.Address);
+        Assert.Equal("application/json", handler.MediaType);
+        var sent = JsonSerializer.Deserialize<ContactRequest>(handler.Body!, WebJson);
+        Assert.Equal(Request, sent);
+    }
+
     private static Task<ContactSendResult> SendAsync(HttpStatusCode status, string body, string mediaType = "application/json") =>
         CreateClient(new StubHandler(_ => new HttpResponseMessage(status)
         {
@@ -133,5 +155,27 @@ public class ContactApiClientTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(respond(request));
+    }
+
+    /// <summary>Keeps what the client sent, and answers as the API does on success.</summary>
+    private sealed class RecordingHandler : HttpMessageHandler
+    {
+        public HttpMethod? Method { get; private set; }
+        public Uri? Address { get; private set; }
+        public string? MediaType { get; private set; }
+        public string? Body { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Method = request.Method;
+            Address = request.RequestUri;
+            MediaType = request.Content?.Headers.ContentType?.MediaType;
+            Body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"message":"Thanks"}""", Encoding.UTF8, "application/json")
+            };
+        }
     }
 }

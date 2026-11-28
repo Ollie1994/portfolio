@@ -28,6 +28,8 @@
     <None Include="..\..\src\Portfolio.Client\wwwroot\robots.txt" Link="robots.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- SubmissionTraceTests reads the submissions query from it; SiteTests its Live link. -->
     <None Include="..\..\README.md" Link="README.md" CopyToOutputDirectory="PreserveNewest" />
+    <!-- HostLoggingTests checks the logging settings that decide whether submissions are kept. -->
+    <None Include="..\..\src\Portfolio.Api\host.json" Link="host.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

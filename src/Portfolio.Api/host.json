@@ -7,9 +7,10 @@
             },
             "enableDependencyTracking": false
         },
-        "logLevels": {
+        "logLevel": {
             "default": "Warning",
-            "Portfolio.Api": "Information"
+            "Function": "Information",
+            "Host.Results": "Information"
         }
     }
 }
