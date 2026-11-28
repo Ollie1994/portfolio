@@ -68,11 +68,15 @@
     text-align: right;
 }
 
+/* --card, not --bg-subtle: the form sits in a tinted section whose background is
+   --bg-subtle, so these panels matched it and were only a coloured edge. --card is
+   the contrasting tone wherever it is used, and inside the success panel the
+   "Send another" button's --bg-subtle hover now shows. */
 .form-error {
     padding: .75rem 1rem;
     margin-bottom: 1.25rem;
     border-left: 3px solid var(--ms-red);
-    background: var(--bg-subtle);
+    background: var(--card);
     font-size: .9375rem;
 }
 
@@ -81,7 +85,7 @@
     margin-top: 1.5rem;
     padding: 1.5rem;
     border-left: 3px solid var(--ms-green);
-    background: var(--bg-subtle);
+    background: var(--card);
     border-radius: var(--radius);
 }
 

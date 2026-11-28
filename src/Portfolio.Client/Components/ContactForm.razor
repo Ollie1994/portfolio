@@ -5,9 +5,13 @@
 
 @if (_sent)
 {
-    <div class="form-success" role="status">
-        <h3 tabindex="-1" @ref="_sentHeading">Message sent</h3>
-        <p>Thanks for getting in touch — I'll reply to @_sentTo as soon as I can.</p>
+    @* No role="status": focus moves to the heading, which is announced, and a status
+       region inserted already filled was announced as well, so it was read twice (as
+       the 404 page's role="alert" was, #84). aria-describedby reads the thanks with the
+       heading, once. *@
+    <div class="form-success">
+        <h3 tabindex="-1" @ref="_sentHeading" aria-describedby="contact-sent-detail">Message sent</h3>
+        <p id="contact-sent-detail">Thanks for getting in touch — I'll reply to @_sentTo as soon as I can.</p>
         <button type="button" class="btn btn-secondary" @onclick="Reset">Send another</button>
     </div>
 }
