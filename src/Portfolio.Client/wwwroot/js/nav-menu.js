@@ -25,7 +25,10 @@ export function closeWhenLeft(toggle, nav, menu) {
     };
 
     // A tap or click anywhere else. pointerdown rather than click: iOS Safari sends no
-    // click for a tap on something that is not clickable, such as plain text.
+    // click for a tap on something that is not clickable, such as plain text. It also
+    // fires when a finger starts to scroll the page, which closes the menu too, on
+    // purpose: the user has moved on to the content, which the open panel would cover
+    // at the top, the same reason Tab closes it.
     const onPointerDown = event => {
         if (!isInside(event.target)) {
             close();
