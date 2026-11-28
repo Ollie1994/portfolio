@@ -12,7 +12,7 @@ on:
   pull_request_target:
     types: [closed]
 
-permissions: {} # authenticates with the deployment token only
+permissions: {} # the close authenticates with the deployment token; the job adds read access to comments
 
 # The same group as the deploy workflow, so a close waits for a deploy still in
 # flight instead of running first and leaving its environment behind.
@@ -36,6 +36,10 @@ jobs:
       !github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     name: Close Pull Request Job
+    # Reading the pull request's comments, for the preview's address (below). Nothing
+    # is written, and nothing from the pull request is checked out or run.
+    permissions:
+      pull-requests: read
     steps:
       # Pinned to a commit, as every action here is, so a moved or hijacked tag
       # cannot change what runs with the deployment token. Limit: this action builds
@@ -51,19 +55,42 @@ jobs:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_AMBITIOUS_COAST_0312A8E0F }}
           action: "close"
 
-      # The action exits 0 when it finds nothing to close, so a green tick alone
-      # says nothing. Removed and never-created previews both answer 404.
+      # The action exits 0 when it finds nothing to close, so a green tick alone says
+      # nothing: this checks that the preview no longer answers.
+      #
+      # At the preview's real address, not one built from the pull request number:
+      # every host under *.azurestaticapps.net answers 404, made-up ones included, so a
+      # guessed name that had drifted from Azure's would have passed while the preview
+      # stayed up (#99). The deploy action comments the address on the pull request
+      # each time it deploys one, so the last such comment by github-actions[bot] is
+      # the address Azure gave. No such comment means no preview was ever deployed: a
+      # deploy that failed, or a pull request closed before one finished.
+      #
+      # After the close step, so nothing here can stop the cleanup itself.
       - name: Confirm the preview is gone
         env:
-          URL: https://ambitious-coast-0312a8e0f-${{ github.event.pull_request.number }}.eastus2.7.azurestaticapps.net/
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
+          set -o pipefail
+          # Only github-actions[bot]: anyone can comment on a public pull request, and
+          # a fork's workflows cannot post as it. The address must also look like one.
+          bodies=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]") | .body')
+          url=$(printf '%s\n' "$bodies" | grep -oE 'https://[a-z0-9-]+(\.[a-z0-9-]+)*\.azurestaticapps\.net' | tail -n 1 || true)
+
+          if [ -z "$url" ]; then
+            echo "::notice::No preview was deployed for pull request $PR (no deploy comment on it), so there is none to confirm gone."
+            exit 0
+          fi
+
           for attempt in $(seq 1 12); do
-            code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$URL" || true)
+            code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$url/" || true)
             if [ "$code" = "404" ]; then
-              echo "$URL answers 404."
+              echo "$url answers 404."
               exit 0
             fi
             sleep 10
           done
-          echo "::error::$URL did not answer 404 (last: $code). If its environment is still there, it holds one of the three on the free tier."
+          echo "::error::$url did not answer 404 (last: $code). If its environment is still there, it holds one of the three on the free tier."
           exit 1
