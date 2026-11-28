@@ -26,3 +26,9 @@
 .noscript li a {
     text-decoration: underline;
 }
+
+/* The email address has nowhere to break; with a larger font it ran past a narrow
+   screen (#111). */
+.noscript a {
+    overflow-wrap: anywhere;
+}
