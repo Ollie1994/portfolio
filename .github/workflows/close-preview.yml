@@ -12,7 +12,7 @@ on:
   pull_request_target:
     types: [closed]
 
-permissions: {} # authenticates with the deployment token only
+permissions: {} # the close authenticates with the deployment token; the job adds read access to comments
 
 # The same group as the deploy workflow, so a close waits for a deploy still in
 # flight instead of running first and leaving its environment behind.
@@ -36,6 +36,10 @@ jobs:
       !github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     name: Close Pull Request Job
+    # Reading the pull request's comments, for the preview's address (below). Nothing
+    # is written, and nothing from the pull request is checked out or run.
+    permissions:
+      pull-requests: read
     steps:
       # Pinned to a commit, as every action here is, so a moved or hijacked tag
       # cannot change what runs with the deployment token. Limit: this action builds
@@ -51,19 +55,63 @@ jobs:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_AMBITIOUS_COAST_0312A8E0F }}
           action: "close"
 
-      # The action exits 0 when it finds nothing to close, so a green tick alone
-      # says nothing. Removed and never-created previews both answer 404.
+      # The action exits 0 when it finds nothing to close, so a green tick alone says
+      # nothing: this checks that the preview no longer answers.
+      #
+      # At the preview's real address, not one built from the pull request number:
+      # every host under *.azurestaticapps.net answers 404, made-up ones included, so a
+      # guessed name that had drifted from Azure's would have passed while the preview
+      # stayed up (#99). The deploy action comments the address on the pull request
+      # each time it deploys one ("Your stage site is ready! Visit it here: ..."), so the
+      # last such comment is the address Azure gave.
+      #
+      # With no such comment, usually no preview was deployed: a deploy that failed, or
+      # a pull request closed before one finished. But the comment can also be missing
+      # when one was (not posted, or deleted), so the address built from the number is
+      # checked instead. A 200 there still catches a preview left up; a 404 proves
+      # less, and the notice says so.
+      #
+      # After the close step, so nothing here can stop the cleanup itself.
       - name: Confirm the preview is gone
         env:
-          URL: https://ambitious-coast-0312a8e0f-${{ github.event.pull_request.number }}.eastus2.7.azurestaticapps.net/
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
+          set -o pipefail
+
+          # Only comments by github-actions[bot] in the deploy action's own words, so a
+          # person's comment, or another workflow's mentioning some other address,
+          # cannot stand in for it. (A fork's workflows cannot post as that account; a
+          # branch in this repository can change its own workflow and could, but anyone
+          # able to push one has far easier ways to do harm.)
+          read_comments() {
+            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \
+              --jq '.[] | select(.user.login == "github-actions[bot]") | .body'
+          }
+          if ! bodies=$(read_comments); then
+            sleep 10
+            if ! bodies=$(read_comments); then
+              echo "::error::Could not read pull request $PR's comments, which give the preview's address, so whether the preview is gone was not checked. The close step itself has already run."
+              exit 1
+            fi
+          fi
+
+          url=$(printf '%s\n' "$bodies" \
+            | grep -oE 'Your stage site is ready! Visit it here: https://[a-z0-9-]+(\.[a-z0-9-]+)*\.azurestaticapps\.net' \
+            | tail -n 1 | sed 's/.*Visit it here: //' || true)
+
+          if [ -z "$url" ]; then
+            url="https://ambitious-coast-0312a8e0f-$PR.eastus2.7.azurestaticapps.net"
+            echo "::notice::No deploy comment on pull request $PR. Usually that means no preview was deployed, but the comment can also be missing, so this checks the address built from the number instead: $url. A 200 would mean a preview is still up; a 404 proves less, since every host under azurestaticapps.net answers 404."
+          fi
+
           for attempt in $(seq 1 12); do
-            code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$URL" || true)
+            code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$url/" || true)
             if [ "$code" = "404" ]; then
-              echo "$URL answers 404."
+              echo "$url answers 404."
               exit 0
             fi
             sleep 10
           done
-          echo "::error::$URL did not answer 404 (last: $code). If its environment is still there, it holds one of the three on the free tier."
+          echo "::error::$url did not answer 404 (last: $code). If its environment is still there, it holds one of the three on the free tier."
           exit 1
