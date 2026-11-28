@@ -53,6 +53,41 @@ public class SubmissionTraceTests
     }
 
     [Fact]
+    public void AcceptedSubmission_IsLoggedAtAboutItsOwnSize()
+    {
+        // #96: the default encoder wrote <, +, ' and every non-ASCII character as a
+        // six-character escape, so a message of them logged at about six times its
+        // size, and Swedish letters were unreadable in the raw trace.
+        var logger = new CapturingLogger();
+        var request = Submission with { Message = new string('<', 600) + new string('+', 600) + new string('ö', 600) + " Hello" };
+
+        new ContactService(logger).Submit(request);
+
+        var trace = Assert.Single(logger.Messages);
+        var submitted = request.Name.Length + request.Email.Length + request.Message.Length;
+        Assert.InRange(trace.Length, submitted, submitted + 100);
+        Assert.Contains("Åsa Öberg", trace, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SubmittedText_CannotAddOrChangeAProperty()
+    {
+        // With so little escaped, the quotes and backslashes JSON needs escaped are what
+        // keep a message from closing its own string and writing properties after it.
+        var logger = new CapturingLogger();
+        var request = Submission with { Message = """Hello there\", "Name": "Mallory", "Email": "m@evil.example""" };
+
+        new ContactService(logger).Submit(request);
+
+        var trace = Assert.Single(logger.Messages);
+        using var payload = JsonDocument.Parse(trace[trace.IndexOf('{', StringComparison.Ordinal)..]);
+        Assert.Equal(3, payload.RootElement.EnumerateObject().Count());
+        Assert.Equal(Submission.Name, payload.RootElement.GetProperty(nameof(ContactRequest.Name)).GetString());
+        Assert.Equal(Submission.Email, payload.RootElement.GetProperty(nameof(ContactRequest.Email)).GetString());
+        Assert.Equal(request.Message, payload.RootElement.GetProperty(nameof(ContactRequest.Message)).GetString());
+    }
+
+    [Fact]
     public void InvalidSubmission_LogsNoneOfWhatWasSent()
     {
         // Field names only: the values are personal data, and a rejected message is not
@@ -125,8 +160,8 @@ public class SubmissionTraceTests
         {
             Assert.DoesNotContain(value, message, StringComparison.Ordinal);
 
-            // And as JSON, the way Deliver logs it: the serializer escapes non-ASCII, so
-            // "Åsa" goes out as "Åsa", which the raw value would never match.
+            // And as the default JSON encoder would write it, escaping non-ASCII, in case
+            // a log call ever serialises a value that way: the raw check would miss it.
             Assert.DoesNotContain(JsonSerializer.Serialize(value).Trim('"'), message, StringComparison.Ordinal);
         }));
     }
