@@ -16,6 +16,13 @@ permissions: {} # the close authenticates with the deployment token; the job add
 
 # The same group as the deploy workflow, so a close waits for a deploy still in
 # flight instead of running first and leaving its environment behind.
+#
+# The cost (#113): GitHub keeps one pending run per group and cancels the older one,
+# so re-running the deploy of a pull request that has closed, while its close waits,
+# cancels the close; the re-run then skips itself (the pull request is not open) and the
+# preview stays up. It shows as a cancelled "Close preview environment" run. If that
+# happens, re-run the close, never the deploy, of a closed pull request. A separate group
+# would let the close run before an in-flight deploy finishes: the orphan #43 fixed.
 concurrency:
   group: swa-${{ github.event.pull_request.number }}
   cancel-in-progress: false
@@ -105,13 +112,17 @@ jobs:
             echo "::notice::No deploy comment on pull request $PR. Usually that means no preview was deployed, but the comment can also be missing, so this checks the address built from the number instead: $url. A 200 would mean a preview is still up; a 404 proves less, since every host under azurestaticapps.net answers 404."
           fi
 
-          for attempt in $(seq 1 12); do
+          attempts=12
+          for attempt in $(seq 1 "$attempts"); do
             code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$url/" || true)
             if [ "$code" = "404" ]; then
               echo "$url answers 404."
               exit 0
             fi
-            sleep 10
+            # Not after the last: it would only hold the concurrency group for nothing.
+            if [ "$attempt" -lt "$attempts" ]; then
+              sleep 10
+            fi
           done
           echo "::error::$url did not answer 404 (last: $code). If its environment is still there, it holds one of the three on the free tier."
           exit 1
