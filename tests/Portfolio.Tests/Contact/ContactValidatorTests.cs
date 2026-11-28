@@ -131,6 +131,125 @@ public class ContactValidatorTests
         Assert.Contains(result.Errors, e => e.Field == nameof(ContactRequest.Email));
     }
 
+    // Line breaks other than CR and LF: some mail libraries and clients break lines
+    // at these too (#95).
+    [Theory]
+    [InlineData("Ada\u2028Bcc: victim@example.com")]
+    [InlineData("Ada\u2029Bcc: victim@example.com")]
+    [InlineData("Ada\u0085Bcc: victim@example.com")]
+    [InlineData("Ada\vBcc: victim@example.com")]
+    [InlineData("Ada\fBcc: victim@example.com")]
+    public void Validate_UnicodeLineBreakInName_IsRejectedAsLineBreak(string name)
+    {
+        var result = ContactValidator.Validate(Valid(name: name));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(nameof(ContactRequest.Name), error.Field);
+        Assert.Equal("Name must be a single line.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("ada@example.com\u2028x")]
+    [InlineData("ada@example.com\u0085x")]
+    public void Validate_UnicodeLineBreakInEmail_IsRejectedAsLineBreak(string email)
+    {
+        var result = ContactValidator.Validate(Valid(email: email));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Email must be a single line.", error.Message);
+    }
+
+    // Nothing visible is the same as blank, however many characters it has.
+    [Theory]
+    [InlineData("\u0000")]
+    [InlineData("\uFEFF")]
+    [InlineData("\u202E")]
+    [InlineData("\u200B\u200B\u200B")]
+    [InlineData(" \u200B\t")]
+    public void Validate_NameWithNothingVisible_IsBlank(string name)
+    {
+        var result = ContactValidator.Validate(Valid(name: name));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Please tell me your name.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("Ada\u0000")]
+    [InlineData("Ada\t Lovelace")]
+    [InlineData("\u0001\u0007\u001B[31mAda")]
+    [InlineData("Ada\u202Eecalevol")]
+    [InlineData("Ada \u2066Lovelace\u2069")]
+    public void Validate_ControlOrDirectionCharacterInName_IsRejected(string name)
+    {
+        var result = ContactValidator.Validate(Valid(name: name));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Name contains a character that isn't allowed.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("a\t\u0000@example.com")]
+    [InlineData("ada\t@example.com")]
+    [InlineData("ada@evil.com\u202Emoc.elpmaxe")]
+    [InlineData("ada\u200B@example.com")]
+    [InlineData("\uFEFFada@example.com")]
+    [InlineData("ada\u00A0@example.com")]
+    public void Validate_InvisibleCharacterInEmail_IsRejected(string email)
+    {
+        var result = ContactValidator.Validate(Valid(email: email));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("That doesn't look like an email address.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("\u200B\u200B\u200B\u200B\u200B\u200B\u200B\u200B\u200B\u200B")]
+    [InlineData("\uFEFF\uFEFF\uFEFF\uFEFF\uFEFF\uFEFF\uFEFF\uFEFF\uFEFF\uFEFF \n\t")]
+    public void Validate_MessageWithNothingVisible_IsEmpty(string message)
+    {
+        var result = ContactValidator.Validate(Valid(message: message));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("The message is empty.", error.Message);
+    }
+
+    [Fact]
+    public void Validate_MessagePaddedToMinimumWithZeroWidthSpaces_IsTooShort()
+    {
+        // Nine visible characters and enough invisible ones to pass a raw count.
+        var result = ContactValidator.Validate(Valid(message: "too short" + new string('\u200B', 10)));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal($"Please write at least {ContactLimits.MessageMinLength} characters.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("Hello there\u0000, I would like to talk.")]
+    [InlineData("Hello there\u001B[2J, I would like to talk.")]
+    [InlineData("Hello there\u0085, I would like to talk.")]
+    public void Validate_ControlCharacterInMessage_IsRejected(string message)
+    {
+        var result = ContactValidator.Validate(Valid(message: message));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("The message contains a character that isn't allowed.", error.Message);
+    }
+
+    // What the rules must keep letting through: real names and real messages.
+    [Theory]
+    [InlineData("Åsa Öberg-Ärlig", "Hej! Jag skulle vilja prata om en roll.")]
+    [InlineData("José Núñez", "Line one\r\nLine two\n\tindented, with a tab.")]
+    [InlineData("محمد\u200Cرضا", "Persian names use a zero-width non-joiner.")]
+    [InlineData("Ada 👩\u200D💻", "A family emoji: 👨\u200D👩\u200D👧, joined by zero-width joiners.")]
+    [InlineData("Zoë", "Ten chars!")]
+    public void Validate_RealNamesAndMessages_AreValid(string name, string message)
+    {
+        var result = ContactValidator.Validate(Valid(name: name, message: message));
+
+        Assert.True(result.IsValid, string.Join("; ", result.Errors.Select(e => e.Message)));
+    }
+
     [Fact]
     public void Validate_MultipleBadFields_ReportsAllOfThem()
     {

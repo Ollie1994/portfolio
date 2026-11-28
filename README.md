@@ -79,7 +79,14 @@ so the endpoint treats every request as hostile input:
 - **`Content-Type: application/json` is required.** A cross-site HTML form can post form-encoded
   or plain text without consent, but cannot set JSON without a preflight.
 - **Line breaks are rejected in single-line fields**, removing email header injection as a class
-  of bug regardless of how delivery is implemented.
+  of bug regardless of how delivery is implemented. That means every kind, not only CR and LF:
+  the Unicode line separators and next-line character too, which some mail software also breaks
+  lines at.
+- **Invisible characters can't stand in for content or disguise it.** A name or message made only
+  of zero-width or control characters counts as blank. Control characters are rejected (tabs and
+  line breaks are allowed in a message), and so are direction overrides in a name and any
+  invisible character in an email address, which could make one address display as another.
+  Emoji, accented letters and the joiners some scripts need still pass.
 - **A honeypot field** catches naive bots; their submissions report success, because telling a
   bot it was detected only helps it adapt.
 
