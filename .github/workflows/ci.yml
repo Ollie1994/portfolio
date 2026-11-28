@@ -76,5 +76,5 @@ jobs:
           } | tee vulnerable.txt
 
           if grep -q 'has the following vulnerable packages' vulnerable.txt; then
-            echo "::warning title=Vulnerable package::A package this site or its Functions host depends on has a known advisory. See this step's log; the fix is usually Dependabot's security pull request, or a newer version of the package that brings it in."
+            echo "::warning title=Vulnerable package::A package this site or its Functions host depends on has a known advisory. See this step's log; the fix is usually Dependabot's security pull request, or a newer version of the package that brings it in. A .NET 8 framework package gets no more fixes: see the README's advisory section."
           fi

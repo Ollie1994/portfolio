@@ -15,7 +15,7 @@
 ## 2. Software to download & install
 
 - [x] **VS Code** — the editor
-- [x] **.NET 8 SDK (LTS)** — the framework/build tooling; target .NET 8 to stay SWA-compatible — `8.0.423`
+- [x] **.NET 8 SDK (LTS)** — the framework/build tooling; the projects target .NET 8 until the move to .NET 10 (#28) deploys on Azure — `8.0.423`
 - [x] **Node.js (LTS)** — prerequisite for the Claude Code CLI and SWA CLI (no JS coding needed) — `v26.13.0` (set up on `v22.14.0`). **`swa start` needs Node 18–22:** the SWA CLI refuses a newer Node when it starts the Functions host, and 2.1.0 still does (checked in its source), so updating it does not help. Keep a Node 22 alongside, e.g. with nvm-windows, for full-stack local runs
 - [x] **Git** — version control + GitHub connection
 - [x] **Azure Functions Core Tools** — local runtime to run/debug C# Functions — `4.12.1`
