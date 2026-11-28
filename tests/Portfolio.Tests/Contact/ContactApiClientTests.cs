@@ -92,13 +92,30 @@ public class ContactApiClientTests
     }
 
     [Fact]
-    public async Task CallerCancelling_IsFailed()
+    public async Task CancelledBeforeSending_IsFailed()
     {
         var client = CreateClient(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)));
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
         var result = await client.SendAsync(Request, cancelled.Token);
+
+        Assert.Equal(ContactSendStatus.Failed, result.Status);
+    }
+
+    [Fact]
+    public async Task CancelledWhileSending_IsFailed()
+    {
+        // The caller gives up while the request is in flight: the handler sees its token
+        // cancelled and stops, as a real one does.
+        using var caller = new CancellationTokenSource();
+        var client = CreateClient(new StubHandler(_ =>
+        {
+            caller.Cancel();
+            throw new OperationCanceledException(caller.Token);
+        }));
+
+        var result = await client.SendAsync(Request, caller.Token);
 
         Assert.Equal(ContactSendStatus.Failed, result.Status);
     }

@@ -79,8 +79,10 @@ public class ContactValidatorTests
         Assert.True(result.IsValid);
     }
 
-    // The length limits at their exact boundaries (#98): one under the cap must pass and
-    // one over must not, so an off-by-one in either direction fails a test.
+    // The length limits at their exact boundaries (#98): a value at the limit must pass and
+    // one past it must not, so an off-by-one in either direction fails a test. The
+    // one-past cases for the message are the older MessageBelowMinimumLength and
+    // MessageOverMaxLength tests.
     [Fact]
     public void Validate_EmailAtMaxLength_IsValid()
     {
@@ -122,6 +124,10 @@ public class ContactValidatorTests
     private static string Email(int length)
     {
         const string domain = "@example.com";
+
+        // At least one character before the @, or the address is not well formed.
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(length, domain.Length);
+
         return new string('a', length - domain.Length) + domain;
     }
 
