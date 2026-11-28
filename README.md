@@ -82,11 +82,15 @@ so the endpoint treats every request as hostile input:
   of bug regardless of how delivery is implemented. That means every kind, not only CR and LF:
   the Unicode line separators and next-line character too, which some mail software also breaks
   lines at.
-- **Invisible characters can't stand in for content or disguise it.** A name or message made only
-  of zero-width or control characters counts as blank. Control characters are rejected (tabs and
-  line breaks are allowed in a message), and so are direction overrides in a name and any
-  invisible character in an email address, which could make one address display as another.
-  Emoji, accented letters and the joiners some scripts need still pass.
+- **Invisible characters can't stand in for content or disguise it.** A field with nothing
+  visible in it, only zero-width, control, hidden "tag" or blank-drawn characters, counts as
+  blank, and none of them count toward the message's minimum length. Control characters are
+  rejected (tabs and line breaks are allowed in a message), and so are direction overrides, which
+  can make a link or a name read differently. A name or email address may contain no invisible
+  character at all, apart from the joiners some scripts and emoji need. Emoji and accented letters
+  still pass; the flag emoji of England, Scotland and Wales do not in a name, being built from
+  hidden tag characters. Characters are checked whole, so those beyond the basic range, which
+  arrive as two halves, are checked too.
 - **A honeypot field** catches naive bots; their submissions report success, because telling a
   bot it was detected only helps it adapt.
 

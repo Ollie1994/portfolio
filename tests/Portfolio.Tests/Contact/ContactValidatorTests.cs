@@ -236,6 +236,120 @@ public class ContactValidatorTests
         Assert.Equal("The message contains a character that isn't allowed.", error.Message);
     }
 
+    // Review of #103: characters the first version still let through.
+
+    // Beyond U+FFFF a character is two surrogate halves, and the tag characters
+    // (U+E0000 to U+E007F) are invisible: U+E0041 is "\uDB40\uDC41".
+    private const string TagA = "\uDB40\uDC41";
+    private const string EnglandFlag = "\uD83C\uDFF4\uDB40\uDC67\uDB40\uDC62\uDB40\uDC65\uDB40\uDC6E\uDB40\uDC67\uDB40\uDC7F";
+
+    [Theory]
+    [InlineData(TagA + TagA)]
+    [InlineData("\u3164")]
+    [InlineData("\u115F\u1160")]
+    [InlineData("\uFFA0 \u2800")]
+    public void Validate_NameOfTagOrBlankDrawnCharacters_IsBlank(string name)
+    {
+        var result = ContactValidator.Validate(Valid(name: name));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Please tell me your name.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("Ad\u200Bmin")]
+    [InlineData("Ada\u2060Lovelace")]
+    [InlineData("Ada\uFEFF")]
+    [InlineData("\u200FAda (Support)")]
+    [InlineData("Ada\u200E")]
+    [InlineData("Ada\u061C")]
+    [InlineData("Ada\u00ADLovelace")]
+    [InlineData("Ada" + TagA)]
+    [InlineData("Ada\u3164")]
+    [InlineData("Ada " + EnglandFlag)]
+    public void Validate_HiddenFormatOrBlankCharacterInName_IsRejected(string name)
+    {
+        var result = ContactValidator.Validate(Valid(name: name));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Name contains a character that isn't allowed.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("ada" + TagA + "@example.com")]
+    [InlineData("ada\uFFA0@example.com")]
+    [InlineData("ada\u2800@example.com")]
+    public void Validate_TagOrBlankDrawnCharacterInEmail_IsRejected(string email)
+    {
+        var result = ContactValidator.Validate(Valid(email: email));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("That doesn't look like an email address.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("\u200B")]
+    [InlineData("\u200B\uFEFF ")]
+    [InlineData("\u3164")]
+    [InlineData(TagA)]
+    public void Validate_EmailWithNothingVisible_IsMissing(string email)
+    {
+        var result = ContactValidator.Validate(Valid(email: email));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Please give an email address so I can reply.", error.Message);
+    }
+
+    [Theory]
+    [InlineData(TagA + TagA + TagA + TagA + TagA)]
+    [InlineData("\u2800\u2800\u2800\u2800\u2800\u2800\u2800\u2800\u2800\u2800")]
+    public void Validate_MessageOfTagOrBlankDrawnCharacters_IsEmpty(string message)
+    {
+        var result = ContactValidator.Validate(Valid(message: message));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("The message is empty.", error.Message);
+    }
+
+    // One visible letter, padded past the minimum in ways a plain Trim() missed.
+    [Theory]
+    [InlineData("\u200B         a")]
+    [InlineData("\u200B\n\n\n\n\n\n\n\n\na\u200B")]
+    [InlineData("hello" + TagA + TagA + TagA)]
+    [InlineData("hello\u3164\u3164\u3164\u3164\u3164")]
+    [InlineData("hel\u3164\u3164\u3164\u3164\u3164lo")]
+    [InlineData("he\u200B\u200B\u200B\u200B\u200Bllo")]
+    [InlineData("hel" + TagA + TagA + TagA + "lo")]
+    public void Validate_MessagePaddedWithInvisibleCharacters_IsTooShort(string message)
+    {
+        var result = ContactValidator.Validate(Valid(message: message));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal($"Please write at least {ContactLimits.MessageMinLength} characters.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("See https://example.com/\u202Emoc.live//:sptth for my CV.")]
+    [InlineData("My site is \u2066example.com\u2069, have a look.")]
+    public void Validate_DirectionOverrideInMessage_IsRejected(string message)
+    {
+        var result = ContactValidator.Validate(Valid(message: message));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("The message contains a character that isn't allowed.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("Greetings from " + EnglandFlag + ", I would like to talk.")]
+    [InlineData("Shalom\u200F, I would like to talk about a role.")]
+    [InlineData("hi there!!")]
+    public void Validate_MessagesTheStricterRulesMustKeep_AreValid(string message)
+    {
+        var result = ContactValidator.Validate(Valid(message: message));
+
+        Assert.True(result.IsValid, string.Join("; ", result.Errors.Select(e => e.Message)));
+    }
+
     // What the rules must keep letting through: real names and real messages.
     [Theory]
     [InlineData("Åsa Öberg-Ärlig", "Hej! Jag skulle vilja prata om en roll.")]

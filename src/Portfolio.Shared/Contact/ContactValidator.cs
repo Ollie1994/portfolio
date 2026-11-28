@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace Portfolio.Shared.Contact;
 
@@ -46,7 +47,7 @@ public static class ContactValidator
         {
             errors.Add(new ValidationError(nameof(ContactRequest.Name), "Name must be a single line."));
         }
-        else if (name.Any(c => char.IsControl(c) || IsDirectionControl(c)))
+        else if (name.EnumerateRunes().Any(IsNotAllowedInName))
         {
             errors.Add(new ValidationError(nameof(ContactRequest.Name), "Name contains a character that isn't allowed."));
         }
@@ -54,7 +55,7 @@ public static class ContactValidator
 
     private static void ValidateEmail(string email, List<ValidationError> errors)
     {
-        if (string.IsNullOrWhiteSpace(email))
+        if (!HasVisibleCharacter(email))
         {
             errors.Add(new ValidationError(nameof(ContactRequest.Email), "Please give an email address so I can reply."));
             return;
@@ -98,7 +99,7 @@ public static class ContactValidator
                 nameof(ContactRequest.Message),
                 $"Message must be {ContactLimits.MessageMaxLength} characters or fewer."));
         }
-        else if (message.Any(c => char.IsControl(c) && c is not ('\r' or '\n' or '\t')))
+        else if (message.Any(c => (char.IsControl(c) && c is not ('\r' or '\n' or '\t')) || IsDirectionControl(c)))
         {
             errors.Add(new ValidationError(nameof(ContactRequest.Message), "The message contains a character that isn't allowed."));
         }
@@ -118,32 +119,80 @@ public static class ContactValidator
 
     /// <summary>
     /// Characters that reorder the text around them: embeddings and overrides
-    /// (U+202A–U+202E) and isolates (U+2066–U+2069). In a name they can make the
-    /// sender look like someone else wherever it is displayed. Joiners (U+200C,
-    /// U+200D), which Persian names and emoji need, are format characters too and are
-    /// allowed.
+    /// (U+202A to U+202E) and isolates (U+2066 to U+2069). They can make a name look
+    /// like someone else's, or a link in a message read backwards, wherever the text
+    /// is displayed, and nobody types them by hand. Rejected in a message; in a name
+    /// and an address every format character is.
     /// </summary>
     private static bool IsDirectionControl(char c) =>
-        c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069';
+        (int)c is >= 0x202A and <= 0x202E or >= 0x2066 and <= 0x2069;
+
+    // Whole characters (runes), not UTF-16 units, from here on: a character beyond
+    // U+FFFF arrives as two surrogate halves, each of which reports the category
+    // "Surrogate", so the Unicode tag characters (U+E0000 to U+E007F), invisible and
+    // used to hide text, passed every check made one char at a time.
 
     /// <summary>
-    /// Shows nothing on screen: whitespace, control characters and format characters
-    /// such as zero-width spaces and byte order marks. A field made only of these is
-    /// blank, however long it is.
+    /// Shows nothing on screen: whitespace, control characters, format characters
+    /// (zero-width spaces, byte order marks, direction marks, tag characters) and the
+    /// letters and symbols that are drawn blank. A field made only of these is blank,
+    /// however long it is.
     /// </summary>
-    private static bool IsInvisible(char c) =>
-        char.IsWhiteSpace(c) || char.IsControl(c) || char.GetUnicodeCategory(c) == UnicodeCategory.Format;
+    private static bool IsInvisible(Rune r) =>
+        Rune.IsWhiteSpace(r) || Rune.IsControl(r) || IsFormat(r) || IsDrawnBlank(r);
 
-    private static bool HasVisibleCharacter(string value) =>
-        !string.IsNullOrEmpty(value) && !value.All(IsInvisible);
+    private static bool IsFormat(Rune r) => Rune.GetUnicodeCategory(r) == UnicodeCategory.Format;
 
     /// <summary>
-    /// The message's length for the minimum: spaces between words count, as they
-    /// always have, but padding at the ends and format characters do not, so ten
-    /// zero-width spaces are not a message.
+    /// Letters and symbols with no visible shape, the usual way to make a name that
+    /// looks empty: the Hangul fillers (U+115F, U+1160, U+3164, U+FFA0) and the blank
+    /// Braille pattern (U+2800). Their categories say "letter" and "symbol", so only a
+    /// list catches them.
     /// </summary>
-    private static int VisibleLength(string message) =>
-        message.Trim().Count(c => char.GetUnicodeCategory(c) != UnicodeCategory.Format);
+    private static bool IsDrawnBlank(Rune r) => r.Value is 0x115F or 0x1160 or 0x3164 or 0xFFA0 or 0x2800;
+
+    /// <summary>
+    /// The joiners: zero-width non-joiner (U+200C), which Persian and Indic names
+    /// need, and zero-width joiner (U+200D), which builds emoji sequences. The only
+    /// format characters a name may contain.
+    /// </summary>
+    private static bool IsJoiner(Rune r) => r.Value is 0x200C or 0x200D;
+
+    /// <summary>
+    /// In a name: control characters, every other format character (zero-width
+    /// spaces, direction marks and overrides, tag characters), and blank-drawn
+    /// characters. Each can hide text in, or change the look of, the name shown when
+    /// the message is read. The cost is the flag emoji of England, Scotland and Wales,
+    /// which are built from tag characters.
+    /// </summary>
+    private static bool IsNotAllowedInName(Rune r) =>
+        Rune.IsControl(r) || (IsFormat(r) && !IsJoiner(r)) || IsDrawnBlank(r);
+
+    private static bool HasVisibleCharacter(string? value) =>
+        !string.IsNullOrEmpty(value) && value.EnumerateRunes().Any(r => !IsInvisible(r));
+
+    /// <summary>
+    /// The message's length for the minimum, in the same UTF-16 units as the maximum.
+    /// Spaces and line breaks between words count, as they always have. Invisible
+    /// characters at either end do not, including whitespace kept inside a zero-width
+    /// character, and neither do format or blank-drawn characters anywhere, so ten
+    /// zero-width spaces, or one letter padded out with them, are not a message.
+    /// </summary>
+    private static int VisibleLength(string message)
+    {
+        var runes = message.EnumerateRunes().ToArray();
+        var first = Array.FindIndex(runes, r => !IsInvisible(r));
+        if (first < 0)
+        {
+            return 0;
+        }
+
+        var last = Array.FindLastIndex(runes, r => !IsInvisible(r));
+
+        return runes[first..(last + 1)]
+            .Where(r => !IsFormat(r) && !IsDrawnBlank(r))
+            .Sum(r => r.Utf16SequenceLength);
+    }
 
     /// <summary>
     /// Intentionally permissive. Full RFC 5322 validation by regular expression
@@ -152,10 +201,10 @@ public static class ContactValidator
     /// </summary>
     private static bool LooksLikeEmail(string email)
     {
-        // No address contains whitespace, control or format characters. Format
-        // characters include the direction overrides that can make one address
-        // display as another.
-        if (email.Any(IsInvisible))
+        // No address contains anything invisible: whitespace, control, format or
+        // blank-drawn characters. Format characters include the direction overrides
+        // that can make one address display as another.
+        if (email.EnumerateRunes().Any(IsInvisible))
         {
             return false;
         }
