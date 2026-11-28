@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
@@ -160,11 +161,16 @@ public class SubmissionTraceTests
         {
             Assert.DoesNotContain(value, message, StringComparison.Ordinal);
 
-            // And as the default JSON encoder would write it, escaping non-ASCII, in case
-            // a log call ever serialises a value that way: the raw check would miss it.
+            // And as JSON, in case a log call ever serialises a value: the raw check
+            // misses both forms. The relaxed encoder is the one Deliver uses, and writes
+            // quotes and line breaks as \" and \n; the default one also escapes non-ASCII.
+            Assert.DoesNotContain(JsonSerializer.Serialize(value, RelaxedJson).Trim('"'), message, StringComparison.Ordinal);
             Assert.DoesNotContain(JsonSerializer.Serialize(value).Trim('"'), message, StringComparison.Ordinal);
         }));
     }
+
+    /// <summary>The encoder Deliver serialises with (ContactService.PayloadOptions).</summary>
+    private static readonly JsonSerializerOptions RelaxedJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>The submissions query's step that the test repeats in C#, so it must still use it.</summary>
     private const string Extraction = "parse_json(substring(message, indexof(message, \"{\")))";

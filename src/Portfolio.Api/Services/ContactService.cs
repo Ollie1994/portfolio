@@ -19,15 +19,22 @@ public sealed class ContactService
     /// &lt;, &gt;, &amp;, ', +, backtick and every non-ASCII character as a six-character
     /// escape, so a message of either logged at about six times its size, and Swedish
     /// letters were unreadable in the raw trace (#96). This one writes text as it is
-    /// and escapes only what JSON itself needs: quotes, backslashes and control
+    /// and mainly escapes what JSON itself needs: quotes, backslashes and control
     /// characters, so the structure the README query parses stays intact and submitted
-    /// text still cannot add or change a property. "Unsafe" refers to placing the output
-    /// in HTML or a script, which never happens to it.
+    /// text still cannot add or change a property.
     ///
-    /// Characters beyond U+FFFF, such as emoji, are still escaped: every built-in
-    /// encoder does that, so a message of emoji still logs at about six times its
-    /// length. Avoiding it would take a hand-written encoder, which is not worth it
-    /// here: the daily ingestion cap, not the size of each trace, is what bounds abuse.
+    /// "Unsafe" refers to placing the output in HTML or a script unescaped: a submitted
+    /// &lt;a&gt; is now in the trace as written. The portal shows traces as text, and the
+    /// README query's parse_json turned the old escapes back into &lt; anyway, so its
+    /// columns were never escaped. Anything that puts submitted text into HTML, such
+    /// as an alert email, has to escape it, as it would have to for any user input.
+    ///
+    /// It also still escapes a few characters, each as six: everything beyond U+FFFF,
+    /// such as emoji (every built-in encoder does), the line and paragraph separators
+    /// (U+2028, U+2029), which a message may contain, and the non-breaking space. A
+    /// message of those still logs at about six times its length. Avoiding it would
+    /// take a hand-written encoder, which is not worth it here: the daily ingestion
+    /// cap, not the size of each trace, is what bounds abuse.
     /// </summary>
     private static readonly JsonSerializerOptions PayloadOptions = new()
     {
