@@ -16,6 +16,14 @@
       "statusCode": 404
     },
     {
+      "route": "/.auth/login/facebook",
+      "statusCode": 404
+    },
+    {
+      "route": "/.auth/login/twitter",
+      "statusCode": 404
+    },
+    {
       "route": "/index.html",
       "redirect": "/",
       "statusCode": 301

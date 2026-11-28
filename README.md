@@ -231,8 +231,9 @@ The API sets its own `X-Content-Type-Options` and `Cache-Control: no-store`, sin
 don't reach `/api/*`, and `host.json` stops the Functions host adding Application Insights'
 `Request-Context` header, which would name the telemetry resource to anyone who asks.
 
-Static Web Apps' built-in sign-in, which nothing here uses, is switched off: `/.auth/login/*`
-answers 404 rather than starting a GitHub, Microsoft or Google login. `/index.html` redirects to
+Static Web Apps' built-in sign-in, which nothing here uses, is switched off: each
+`/.auth/login/<provider>` (GitHub, Microsoft, Google, Facebook, Twitter) answers 404 rather than
+starting a login. `/index.html` redirects to
 `/`, so the home page has one address. The deploy check verifies all three after every deploy.
 
 ## Cost

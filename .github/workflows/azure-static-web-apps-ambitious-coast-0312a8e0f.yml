@@ -126,7 +126,7 @@ jobs:
       #     found", rather than a 200 that search engines would index as a page
       #   - each has the Content-Security-Policy, so the config's headers are in effect too
       #   - each has a Last-Modified from this deploy, not the one it replaced
-      #   - the built-in sign-in is switched off (/.auth/login/* answers 404) and
+      #   - the built-in sign-in is switched off (each /.auth/login/<provider> answers 404) and
       #     /index.html redirects to / rather than being a second address (#112)
       #   - an API answers, with the validation the site expects: an invalid message gets
       #     400 naming the three fields, with the API's own nosniff and no-store
@@ -185,11 +185,15 @@ jobs:
               return 1
             fi
 
-            code=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$SITE/.auth/login/github") || code=000
-            if [ "$code" != 404 ]; then
-              echo "GET /.auth/login/github answered $code; expected 404, as sign-in is switched off."
-              return 1
-            fi
+            # Each provider by name, as staticwebapp.config.json blocks them: SWA does not
+            # apply a wildcard route to its /.auth paths (measured on #117's preview).
+            for provider in github aad google facebook twitter; do
+              code=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$SITE/.auth/login/$provider") || code=000
+              if [ "$code" != 404 ]; then
+                echo "GET /.auth/login/$provider answered $code; expected 404, as sign-in is switched off."
+                return 1
+              fi
+            done
 
             # curl gives the redirect as an absolute address, whatever form SWA sends.
             redirect=$(curl -s -m 30 -o /dev/null -w '%{http_code} %{redirect_url}' "$SITE/index.html") || redirect=000
