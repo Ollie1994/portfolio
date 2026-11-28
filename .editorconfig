@@ -96,3 +96,10 @@ dotnet_diagnostic.CA1848.severity = none
 # Test method names read better as Method_Condition_ExpectedResult, which
 # CA1707 flags as an underscore violation. The convention is deliberate.
 dotnet_diagnostic.CA1707.severity = none
+
+[tests/Portfolio.Tests/Http/JsonBodyTests.cs]
+# CA1835: prefers the Memory overload of Stream.ReadAsync over the byte[] one. This
+# file calls the byte[] overload of JsonBody.LimitedStream on purpose, to prove that
+# it is bounded as well as the Memory one the serializer uses (#98). Scoped to this
+# one file, so the rule still applies to every other call.
+dotnet_diagnostic.CA1835.severity = none

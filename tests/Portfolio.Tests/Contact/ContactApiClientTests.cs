@@ -79,6 +79,47 @@ public class ContactApiClientTests
         Assert.Equal(ContactSendStatus.Failed, result.Status);
     }
 
+    [Fact]
+    public async Task Timeout_IsFailed()
+    {
+        // HttpClient reports its own timeout as a TaskCanceledException wrapping a
+        // TimeoutException. Uncaught, it would reach the form as an exception.
+        var client = CreateClient(new StubHandler(_ => throw new TaskCanceledException("timed out", new TimeoutException())));
+
+        var result = await client.SendAsync(Request);
+
+        Assert.Equal(ContactSendStatus.Failed, result.Status);
+    }
+
+    [Fact]
+    public async Task CancelledBeforeSending_IsFailed()
+    {
+        var client = CreateClient(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)));
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        var result = await client.SendAsync(Request, cancelled.Token);
+
+        Assert.Equal(ContactSendStatus.Failed, result.Status);
+    }
+
+    [Fact]
+    public async Task CancelledWhileSending_IsFailed()
+    {
+        // The caller gives up while the request is in flight: the handler sees its token
+        // cancelled and stops, as a real one does.
+        using var caller = new CancellationTokenSource();
+        var client = CreateClient(new StubHandler(_ =>
+        {
+            caller.Cancel();
+            throw new OperationCanceledException(caller.Token);
+        }));
+
+        var result = await client.SendAsync(Request, caller.Token);
+
+        Assert.Equal(ContactSendStatus.Failed, result.Status);
+    }
+
     private static Task<ContactSendResult> SendAsync(HttpStatusCode status, string body, string mediaType = "application/json") =>
         CreateClient(new StubHandler(_ => new HttpResponseMessage(status)
         {

@@ -80,6 +80,60 @@ public class JsonBodyTests
         Assert.InRange(body.BytesRead, limit + 1, limit + 1);
     }
 
+    // The serializer reads only through the Memory overload, covered above. The array
+    // overloads belong to the same stream and must be bounded the same way, or a later
+    // change of reader would quietly read whole buffers past the limit (#98).
+    [Fact]
+    public void LimitedStream_ArrayRead_StopsOneBytePastTheLimit()
+    {
+        const int limit = 1024;
+        var inner = new CountingStream(new MemoryStream(new byte[200_000]));
+        using var limited = new JsonBody.LimitedStream(inner, limit);
+        var buffer = new byte[16 * 1024];
+
+        Assert.Throws<JsonBody.LimitExceededException>(() =>
+        {
+            while (limited.Read(buffer, 0, buffer.Length) > 0)
+            {
+            }
+        });
+        Assert.Equal(limit + 1L, inner.BytesRead);
+    }
+
+    [Fact]
+    public async Task LimitedStream_ArrayReadAsync_StopsOneBytePastTheLimit()
+    {
+        const int limit = 1024;
+        var inner = new CountingStream(new MemoryStream(new byte[200_000]));
+        using var limited = new JsonBody.LimitedStream(inner, limit);
+        var buffer = new byte[16 * 1024];
+
+        await Assert.ThrowsAsync<JsonBody.LimitExceededException>(async () =>
+        {
+            while (await limited.ReadAsync(buffer, 0, buffer.Length, CancellationToken.None) > 0)
+            {
+            }
+        });
+        Assert.Equal(limit + 1L, inner.BytesRead);
+    }
+
+    [Fact]
+    public void LimitedStream_BodyOfExactlyTheLimit_IsReadToTheEnd()
+    {
+        const int limit = 1024;
+        using var limited = new JsonBody.LimitedStream(new MemoryStream(new byte[limit]), limit);
+        var buffer = new byte[16 * 1024];
+        var total = 0;
+        int read;
+
+        while ((read = limited.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            total += read;
+        }
+
+        Assert.Equal(limit, total);
+    }
+
     [Theory]
     [InlineData("{not json")]
     [InlineData("")]

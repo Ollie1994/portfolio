@@ -79,6 +79,58 @@ public class ContactValidatorTests
         Assert.True(result.IsValid);
     }
 
+    // The length limits at their exact boundaries (#98): a value at the limit must pass and
+    // one past it must not, so an off-by-one in either direction fails a test. The
+    // one-past cases for the message are the older MessageBelowMinimumLength and
+    // MessageOverMaxLength tests.
+    [Fact]
+    public void Validate_EmailAtMaxLength_IsValid()
+    {
+        var email = Email(ContactLimits.EmailMaxLength);
+
+        var result = ContactValidator.Validate(Valid(email: email));
+
+        Assert.True(result.IsValid, string.Join("; ", result.Errors.Select(e => e.Message)));
+    }
+
+    [Fact]
+    public void Validate_EmailOverMaxLength_IsRejected()
+    {
+        var email = Email(ContactLimits.EmailMaxLength + 1);
+
+        var result = ContactValidator.Validate(Valid(email: email));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal($"Email must be {ContactLimits.EmailMaxLength} characters or fewer.", error.Message);
+    }
+
+    [Fact]
+    public void Validate_MessageAtMaxLength_IsValid()
+    {
+        var result = ContactValidator.Validate(Valid(message: new string('a', ContactLimits.MessageMaxLength)));
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_MessageAtMinLength_IsValid()
+    {
+        var result = ContactValidator.Validate(Valid(message: new string('a', ContactLimits.MessageMinLength)));
+
+        Assert.True(result.IsValid);
+    }
+
+    /// <summary>A well-formed address of exactly <paramref name="length"/> characters.</summary>
+    private static string Email(int length)
+    {
+        const string domain = "@example.com";
+
+        // At least one character before the @, or the address is not well formed.
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(length, domain.Length);
+
+        return new string('a', length - domain.Length) + domain;
+    }
+
     [Fact]
     public void Validate_MessageBelowMinimumLength_ReportsMessageError()
     {

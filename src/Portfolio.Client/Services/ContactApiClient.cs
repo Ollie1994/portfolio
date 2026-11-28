@@ -66,9 +66,12 @@ public sealed class ContactApiClient
         {
             return ContactSendResult.Failed;
         }
-        catch (TaskCanceledException)
+        catch (OperationCanceledException)
         {
-            // Covers both a timeout and the caller cancelling.
+            // Covers both a timeout and the caller cancelling. HttpClient and
+            // ReadFromJsonAsync report both as TaskCanceledException on .NET 8 (checked
+            // at each stage of the request), but cancellation is defined by the base
+            // type, and a plain OperationCanceledException must not reach the form either.
             return ContactSendResult.Failed;
         }
     }

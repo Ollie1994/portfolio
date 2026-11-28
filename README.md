@@ -169,7 +169,8 @@ Enforced by the build rather than by convention:
   `latest-recommended`
 - `Directory.Packages.props` holds every NuGet version centrally; `PackageReference` entries
   carry no `Version`
-- `.editorconfig` holds style, naming and two documented analyzer suppressions
+- `.editorconfig` holds style, naming and the documented analyzer suppressions: two for the
+  whole solution, and two scoped to the tests
 
 `main` requires a pull request with `Build and Test` passing. CI runs build, tests, a formatting
 check and a vulnerable-package scan. Every pull request gets its own preview environment.

@@ -11,12 +11,6 @@ namespace Portfolio.Tests.Contact;
 public class ContactLimitsTests
 {
     [Fact]
-    public void MessageMinimum_IsBelowMaximum()
-    {
-        Assert.True(ContactLimits.MessageMinLength < ContactLimits.MessageMaxLength);
-    }
-
-    [Fact]
     public async Task BodyCap_FitsTheLargestBodyTheFormCanSend()
     {
         // Measured, not estimated: this is the client's own serialisation
