@@ -127,10 +127,13 @@ public class ContactApiClientTests
     [Fact]
     public async Task Request_IsAJsonPostToTheRelativeApiAddress()
     {
-        // The deploy check posts with curl, so this is what checks the client itself
-        // reaches the API (#110). A relative address resolves against the page's
-        // origin, which differs between local, previews and production; a fixed one
-        // would work in one place only.
+        // What the client sends (#110): a POST of JSON the API can read, to a path
+        // relative to whatever base address it is given. A relative path resolves
+        // against the page's origin, which differs between local, previews and
+        // production. The deploy check posts with curl, so it checks none of this.
+        // Not checked here: that Program.cs gives the client the page's origin as its
+        // base address. That is the other half, and only reading Program.cs as text
+        // could test it.
         var handler = new RecordingHandler();
 
         await CreateClient(handler).SendAsync(Request);
@@ -138,7 +141,8 @@ public class ContactApiClientTests
         Assert.Equal(HttpMethod.Post, handler.Method);
         Assert.Equal(new Uri("https://example.test/api/contact"), handler.Address);
         Assert.Equal("application/json", handler.MediaType);
-        var sent = JsonSerializer.Deserialize<ContactRequest>(handler.Body!, WebJson);
+        Assert.NotNull(handler.Body);
+        var sent = JsonSerializer.Deserialize<ContactRequest>(handler.Body, WebJson);
         Assert.Equal(Request, sent);
     }
 

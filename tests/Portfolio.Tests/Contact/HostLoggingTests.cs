@@ -49,17 +49,40 @@ public class HostLoggingTests
     public void SubmissionCategories_AreKeptAtInformation(string suffix)
     {
         var category = $"Function.{ContactFunctionName()}{suffix}";
+        var level = LevelFor(category, HostRules());
 
         Assert.True(
-            LevelFor(category) <= LogLevel.Information,
-            $"host.json keeps {category} only at {LevelFor(category)}, so submissions, logged at Information, would be dropped.");
+            level <= LogLevel.Information,
+            $"host.json keeps {category} only at {level}, so submissions, logged at Information, would be dropped.");
     }
 
-    [Fact]
-    public void RequestTelemetry_IsKeptAtInformation()
+    [Theory]
+    [InlineData("Host.Results")]    // the requests table (#59)
+    [InlineData("Host.Aggregator")] // each function's count, successes and failures as metrics
+    public void HostTelemetry_IsKeptAtInformation(string category)
     {
-        // Host.Results is the category behind the requests table (#59).
-        Assert.True(LevelFor("Host.Results") <= LogLevel.Information);
+        // Both were collected while the filter was ignored; making it work should only
+        // cut the host's noise, not these.
+        Assert.True(LevelFor(category, HostRules()) <= LogLevel.Information);
+    }
+
+    [Theory]
+    [InlineData("Function.Contact.User", LogLevel.Warning)]  // the wildcard rule, longer than "Function"
+    [InlineData("Function.Contact", LogLevel.Information)]   // ends without ".User", so only "Function"
+    [InlineData("FUNCTION.Other.user", LogLevel.Warning)]    // case is ignored
+    [InlineData("Host.General", LogLevel.Error)]             // no rule: the default
+    public void LevelFor_SelectsRulesAsTheLoggingLibraryDoes(string category, LogLevel expected)
+    {
+        // So a rule the host honours, such as one quietening "Function.*.User", is one this
+        // test honours too, and cannot drop submissions behind a green test.
+        var rules = new Dictionary<string, LogLevel>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["default"] = LogLevel.Error,
+            ["Function"] = LogLevel.Information,
+            ["Function.*.User"] = LogLevel.Warning
+        };
+
+        Assert.Equal(expected, LevelFor(category, rules));
     }
 
     private static JsonElement Logging()
@@ -69,27 +92,43 @@ public class HostLoggingTests
         return host.RootElement.GetProperty("logging").Clone();
     }
 
-    /// <summary>
-    /// The level the host applies to a category: the rule whose name is the longest
-    /// prefix of it, ignoring case, as Microsoft.Extensions.Logging selects filter rules;
-    /// "default" when none matches.
-    /// </summary>
-    private static LogLevel LevelFor(string category)
-    {
-        var rules = Logging().GetProperty("logLevel").EnumerateObject()
-            .ToDictionary(rule => rule.Name, rule => Enum.Parse<LogLevel>(rule.Value.GetString()!), StringComparer.OrdinalIgnoreCase);
+    /// <summary>host.json's <c>logging.logLevel</c> rules. Level names are read ignoring
+    /// case, as the host reads them.</summary>
+    private static Dictionary<string, LogLevel> HostRules() =>
+        Logging().GetProperty("logLevel").EnumerateObject().ToDictionary(
+            rule => rule.Name,
+            rule => Enum.Parse<LogLevel>(rule.Value.GetString() ?? string.Empty, ignoreCase: true),
+            StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// The level the host applies to a category, chosen as Microsoft.Extensions.Logging's
+    /// LoggerRuleSelector chooses: a rule matches when the category starts with its name,
+    /// or, for a name with one '*', starts with the part before it and ends with the part
+    /// after it, ignoring case. The longest matching name wins; "default" when none does.
+    /// </summary>
+    private static LogLevel LevelFor(string category, IReadOnlyDictionary<string, LogLevel> rules)
+    {
         var match = rules.Keys
-            .Where(name => !name.Equals("default", StringComparison.OrdinalIgnoreCase)
-                && category.StartsWith(name, StringComparison.OrdinalIgnoreCase))
+            .Where(name => !name.Equals("default", StringComparison.OrdinalIgnoreCase) && Matches(name, category))
             .MaxBy(name => name.Length);
 
         return match is null ? rules["default"] : rules[match];
     }
 
+    private static bool Matches(string ruleName, string category)
+    {
+        var wildcard = ruleName.IndexOf('*', StringComparison.Ordinal);
+        var prefix = wildcard < 0 ? ruleName : ruleName[..wildcard];
+        var suffix = wildcard < 0 ? string.Empty : ruleName[(wildcard + 1)..];
+
+        return category.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            && category.EndsWith(suffix, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string ContactFunctionName() =>
         typeof(ContactFunction).GetMethods()
             .Select(method => method.GetCustomAttribute<FunctionAttribute>())
-            .Single(attribute => attribute is not null)!
+            .OfType<FunctionAttribute>()
+            .Single()
             .Name;
 }
