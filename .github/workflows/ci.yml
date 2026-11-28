@@ -10,13 +10,16 @@ on:
 permissions:
   contents: read
 
-# CI has no side effects, so superseding an in-flight run on a new push to a pull
-# request is safe and avoids paying for work nobody will read. Not on main: two
-# quick merges cancelled the first commit's run, so main's history showed a
-# cancelled CI run for a commit that was fine.
+# One group per pull request: CI has no side effects, so a new push supersedes the
+# run in flight rather than paying for work nobody will read.
+#
+# One group per commit on main, so every merge gets its own complete run. A shared
+# group cancelled some: even without cancel-in-progress, GitHub keeps one pending run
+# per group and cancels the older pending one, so a third quick merge cancelled the
+# second's run, and main's history showed a cancelled run for a commit that was fine.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   build-and-test:

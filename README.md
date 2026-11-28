@@ -189,8 +189,9 @@ Enforced by the build rather than by convention:
 A change reaches `main` through a pull request with `Build and Test` passing, as a branch ruleset
 requires. The repository's admin role may bypass it, and the branch need not be up to date with
 `main` first. CI runs build, tests, a formatting check and a vulnerable-package scan. Every pull
-request gets its own preview environment, except Dependabot's and those from forks: runs for them
-can't use the deployment token, to deploy a preview or to remove one.
+request into `main` gets its own preview environment, up to the free tier's three at a time, except
+Dependabot's and those from forks: runs for them can't use the deployment token, to deploy a
+preview or to remove one.
 
 **A known vulnerability in a package the site's projects reference directly fails the build**,
 everywhere: CI, the deploy and local builds. The restore step checks each of those packages against
@@ -210,7 +211,7 @@ warning on the run rather than failing it.
 
 After every deploy, to production or to a preview, the deploy workflow checks the site it just
 deployed rather than trusting the deploy step's success. It checks that a page and a deep link
-serve the app with a `Content-Security-Policy` header (the security headers all come from
+serve the app with a `Content-Security-Policy` header (the site's security headers all come from
 `staticwebapp.config.json`, so one shows the file took effect), that the content is from this
 deploy, that an unknown address answers 404, and that the API rejects an invalid message with the
 expected field errors and its own `nosniff` and `no-store` headers. It never sends a valid message,
