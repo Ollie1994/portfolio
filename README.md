@@ -227,6 +227,13 @@ since that would be logged as a real submission.
 
 `staticwebapp.config.json` sets a Content Security Policy with no `unsafe-inline`, plus
 `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options` and HSTS.
+The API sets its own `X-Content-Type-Options` and `Cache-Control: no-store`, since those headers
+don't reach `/api/*`, and `host.json` stops the Functions host adding Application Insights'
+`Request-Context` header, which would name the telemetry resource to anyone who asks.
+
+Static Web Apps' built-in sign-in, which nothing here uses, is switched off: `/.auth/login/*`
+answers 404 rather than starting a GitHub, Microsoft or Google login. `/index.html` redirects to
+`/`, so the home page has one address. The deploy check verifies all three after every deploy.
 
 ## Cost
 

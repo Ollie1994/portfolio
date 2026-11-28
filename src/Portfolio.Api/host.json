@@ -5,7 +5,10 @@
             "samplingSettings": {
                 "isEnabled": false
             },
-            "enableDependencyTracking": false
+            "enableDependencyTracking": false,
+            "httpAutoCollectionOptions": {
+                "enableResponseHeaderInjection": false
+            }
         },
         "logLevel": {
             "default": "Warning",

@@ -43,6 +43,16 @@ public class HostLoggingTests
         Assert.False(sampling.GetProperty("isEnabled").GetBoolean());
     }
 
+    [Fact]
+    public void ResponseHeaderInjection_IsOff()
+    {
+        // Otherwise the host adds Request-Context: appId=… to every API response, an
+        // identifier of the Application Insights resource given to anyone who asks (#112).
+        var options = Logging().GetProperty("applicationInsights").GetProperty("httpAutoCollectionOptions");
+
+        Assert.False(options.GetProperty("enableResponseHeaderInjection").GetBoolean());
+    }
+
     [Theory]
     [InlineData(".User")] // the worker's own lines: the submission itself
     [InlineData("")]      // the host's Executing and Executed lines for the function

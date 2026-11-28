@@ -4,6 +4,15 @@
   },
   "routes": [
     {
+      "route": "/.auth/login/*",
+      "statusCode": 404
+    },
+    {
+      "route": "/index.html",
+      "redirect": "/",
+      "statusCode": 301
+    },
+    {
       "route": "/projects/whereisfood",
       "redirect": "/projects/vam",
       "statusCode": 301
