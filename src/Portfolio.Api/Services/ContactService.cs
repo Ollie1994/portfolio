@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Portfolio.Shared.Contact;
@@ -13,6 +14,33 @@ namespace Portfolio.Api.Services;
 /// </summary>
 public sealed class ContactService
 {
+    /// <summary>
+    /// How a delivered submission is serialised. The default encoder writes each
+    /// &lt;, &gt;, &amp;, ', +, backtick and every non-ASCII character as a six-character
+    /// escape, so a message of either logged at about six times its size, and Swedish
+    /// letters were unreadable in the raw trace (#96). This one writes text as it is
+    /// and mainly escapes what JSON itself needs: quotes, backslashes and control
+    /// characters, so the structure the README query parses stays intact and submitted
+    /// text still cannot add or change a property.
+    ///
+    /// "Unsafe" refers to placing the output in HTML or a script unescaped: a submitted
+    /// &lt;a&gt; is now in the trace as written. The portal shows traces as text, and the
+    /// README query's parse_json turned the old escapes back into &lt; anyway, so its
+    /// columns were never escaped. Anything that puts submitted text into HTML, such
+    /// as an alert email, has to escape it, as it would have to for any user input.
+    ///
+    /// It also still escapes a few characters, each as six: everything beyond U+FFFF,
+    /// such as emoji (every built-in encoder does), the line and paragraph separators
+    /// (U+2028, U+2029), which a message may contain, and the non-breaking space. A
+    /// message of those still logs at about six times its length. Avoiding it would
+    /// take a hand-written encoder, which is not worth it here: the daily ingestion
+    /// cap, not the size of each trace, is what bounds abuse.
+    /// </summary>
+    private static readonly JsonSerializerOptions PayloadOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     private readonly ILogger<ContactService> _logger;
 
     public ContactService(ILogger<ContactService> logger) => _logger = logger;
@@ -84,7 +112,8 @@ public sealed class ContactService
         //
         // Serialising to JSON keeps the fields machine-readable, and JSON
         // escaping means submitted content cannot corrupt the structure the way
-        // a delimiter-based format could.
+        // a delimiter-based format could. PayloadOptions says which characters
+        // are escaped, and why so few.
         //
         // The query in README.md ("Reading submissions") is the only reader. It finds
         // the trace by the message prefix and reads these exact property names, and
@@ -96,7 +125,7 @@ public sealed class ContactService
             request.Name,
             request.Email,
             request.Message
-        });
+        }, PayloadOptions);
 
         _logger.LogInformation("Contact submission received: {Payload}", payload);
     }
