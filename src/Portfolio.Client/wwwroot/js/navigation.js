@@ -12,6 +12,48 @@
 // or from "Page not found", including its "Back to the start" link.
 let currentPage = null;
 
+// Back and Forward (#97). The browser puts the page back where the user left it, so
+// moving focus to the top <h1>, as for a new page, left focus far above what was on
+// screen: a screen reader read the hero, and the next Tab jumped the view back up.
+// Blazor does not say how a navigation happened, so this notes the popstate event the
+// browser fires for a history step. Blazor handles that same event, and renders and
+// calls afterNavigation inside it, before this listener has run (measured; capture did
+// not change the order), so afterNavigation decides only once the event is over.
+let isHistoryStep = false;
+window.addEventListener('popstate', () => {
+    isHistoryStep = true;
+
+    // So the browser puts the page back at once rather than gliding there (app.css).
+    // Removed once focus is placed, or after a second if no page follows.
+    document.documentElement.classList.add('history-step');
+    setTimeout(endHistoryStep, 1000);
+
+    // A step between sections of one page (/ and /#contact) renders nothing new, so
+    // afterNavigation is not called for it, and it is handled here. For any other step
+    // afterNavigation has already been called and queued its own handling first, which
+    // clears the flag, so this does nothing.
+    setTimeout(() => {
+        if (isHistoryStep && currentPage !== null && pageOf(location) === currentPage) {
+            isHistoryStep = false;
+            afterRestore(() => focusAfterHistoryStep(currentPage, false));
+        }
+    });
+});
+
+function endHistoryStep() {
+    document.documentElement.classList.remove('history-step');
+}
+
+// The browser restores the scroll position once the page it returned to is laid out,
+// which is after the next frame's animation callbacks: two frames on, it is in place.
+function afterRestore(callback) {
+    requestAnimationFrame(() => requestAnimationFrame(callback));
+}
+
+// The link each page was left by, keyed like currentPage, so Back can return focus to
+// it. Kept for the visit only: a reload starts again, focus at the top.
+const leftBy = new Map();
+
 // componentPreviousPage is the page the calling NavigationFocus last handled, or null.
 // It counts only when this module has seen no page: when an earlier import of it failed,
 // the component still knows the visit did not start here.
@@ -21,7 +63,55 @@ export function afterNavigation(page, fragment, componentPreviousPage) {
     const previousPage = currentPage ?? componentPreviousPage ?? null;
     const isNewPage = previousPage !== null && page !== previousPage;
     currentPage = page;
-    showTarget(fragment, isNewPage);
+
+    // After the event that led here, so a popstate has been seen if there was one.
+    setTimeout(() => {
+        const historyStep = isHistoryStep && previousPage !== null;
+        isHistoryStep = false;
+
+        if (historyStep) {
+            // The browser restores the scroll position itself; wait for it, then focus
+            // what is on screen. Nothing is scrolled here.
+            afterRestore(() => focusAfterHistoryStep(page, isNewPage));
+        } else {
+            showTarget(fragment, isNewPage);
+        }
+    });
+}
+
+// Back on a page left by a link: that link, if it is on screen, so the next Tab moves
+// on from where the user was. Otherwise the heading of the section in view.
+function focusAfterHistoryStep(page, isNewPage) {
+    const href = isNewPage ? leftBy.get(page) : undefined;
+    const link = href === undefined
+        ? null
+        : [...document.querySelectorAll('a[href]')].find(a => a.getAttribute('href') === href && isOnScreen(a));
+
+    focusWithoutScrolling(link ?? headingInView());
+    endHistoryStep();
+}
+
+// The first heading showing below the sticky header, or else the last one above it:
+// the heading of the section being read.
+function headingInView() {
+    const headings = [...document.querySelectorAll('main h1, main h2, main h3')];
+    return headings.find(isOnScreen)
+        ?? headings.filter(h => h.getBoundingClientRect().bottom <= headerBottom()).at(-1)
+        ?? headings[0]
+        ?? null;
+}
+
+function isOnScreen(element) {
+    const box = element.getBoundingClientRect();
+    return box.bottom > headerBottom() && box.top < window.innerHeight;
+}
+
+function headerBottom() {
+    return document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0;
+}
+
+function pageOf(address) {
+    return address.origin + address.pathname + address.search;
 }
 
 function showTarget(fragment, isNewPage) {
@@ -68,6 +158,7 @@ function focusWithoutScrolling(element) {
 // the address and scrolls, without telling .NET, so NavigationFocus never hears about
 // it. Seen here in the capture phase, before Blazor cancels it, and acted on once
 // Blazor has updated the address. Runs once, when NavigationFocus first imports this.
+// It also notes the link each page is left by, for Back.
 document.addEventListener('click', event => {
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
     if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
@@ -80,8 +171,16 @@ document.addEventListener('click', event => {
         return;
     }
 
+    // A click starts a navigation of its own, never a history step, whatever popstate
+    // came before without a page following it.
+    isHistoryStep = false;
+
     const url = new URL(link.href);
     const samePage = url.origin === location.origin && url.pathname === location.pathname && url.search === location.search;
+    if (url.origin === location.origin && !samePage) {
+        leftBy.set(pageOf(location), link.getAttribute('href'));
+    }
+
     if (!url.hash || !samePage) {
         return;
     }

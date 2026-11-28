@@ -57,9 +57,11 @@
     color: var(--text-muted);
 }
 
+/* min(18rem, 100%): below 18rem of room (320px wide, or 400% zoom) a column is the
+   width available, rather than 18rem spilling into the right-hand gutter. */
 .project-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
     gap: 1.25rem;
     margin-top: 1.75rem;
 }
