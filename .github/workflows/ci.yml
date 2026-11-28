@@ -53,8 +53,8 @@ jobs:
       #   fixed version yet, or the fix is a major version dependabot.yml ignores - a
       #   NuGetAuditSuppress item for that one advisory URL in Directory.Build.props,
       #   with the reason and a date to look again, lets builds through.
-      # - Not covered by that: indirect packages (NuGetAuditMode is "direct" on the
-      #   .NET 8 SDK), and the WorkerExtensions project the Functions SDK generates for
+      # - Not covered by that: indirect packages (NuGetAuditMode is set to "direct" in
+      #   Directory.Build.props), and the WorkerExtensions project the Functions SDK generates for
       #   the host's extensions, which is outside the solution and exempt from
       #   warnings-as-errors. This step lists both, after the build has generated it,
       #   and turns a finding into a warning on the run. dotnet list exits 0 when it
@@ -76,5 +76,5 @@ jobs:
           } | tee vulnerable.txt
 
           if grep -q 'has the following vulnerable packages' vulnerable.txt; then
-            echo "::warning title=Vulnerable package::A package this site or its Functions host depends on has a known advisory. See this step's log; the fix is usually Dependabot's security pull request, or a newer version of the package that brings it in."
+            echo "::warning title=Vulnerable package::A package this site or its Functions host depends on has a known advisory. See this step's log; the fix is usually Dependabot's security pull request, or a newer version of the package that brings it in. A .NET 8 framework package gets no more fixes: see the README's advisory section."
           fi

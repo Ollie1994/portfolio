@@ -43,6 +43,15 @@
          correctness warning does. Flip to true if you want it enforced. -->
     <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
 
+    <!-- Restore checks only the packages a project references directly, and with
+         warnings as errors an advisory against one fails the build (#78). Set here
+         rather than left to the SDK: "direct" is the .NET 8 SDK's default, but a
+         net10.0 project defaults to "all", which would quietly make an advisory
+         against any indirect package fail every build too. Indirect packages are
+         listed by the CI scan instead, as a warning. Changing this is a decision
+         about the advisory policy: update CLAUDE.md, ci.yml and the README with it. -->
+    <NuGetAuditMode>direct</NuGetAuditMode>
+
   </PropertyGroup>
 
 </Project>

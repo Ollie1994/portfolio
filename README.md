@@ -135,11 +135,15 @@ people, and their messages cannot be recovered.
 
 ## Constraints
 
-**Everything targets `net8.0`.** Static Web Apps managed functions don't support a
-`dotnet-isolated:10.0` runtime, and .NET 8 is the newest LTS they do. .NET 9 was considered and
-rejected: it reaches end of support on the same day as .NET 8 while being STS rather than LTS,
-so it buys no runway. The `<TargetFramework>` in the API and the `apiRuntime` in
-`staticwebapp.config.json` must always match.
+**Everything targets `net8.0`, which reached end of support on 10 November 2026.** The move to
+.NET 10, the current LTS, is [#28](https://github.com/Ollie1994/portfolio/issues/28). Static Web
+Apps now lists `dotnet-isolated:10.0` for managed functions, but Azure rejects an API deployed on
+it with no detail. A minimal API with none of this project's code fails the same way, and deploys
+on .NET 8, so the fault is on Azure's side
+([#41](https://github.com/Ollie1994/portfolio/pull/41), [#42](https://github.com/Ollie1994/portfolio/pull/42)).
+Until it deploys, the site stays on .NET 8 and gets no more security fixes for it. .NET 9 was
+considered and rejected: its support ended on the same day as .NET 8's. The `<TargetFramework>`
+in the API and the `apiRuntime` in `staticwebapp.config.json` must always match.
 
 **Managed functions rather than bring-your-own.** Managed functions keep the site on the free
 tier with one deployment pipeline and working PR preview environments. Bringing your own
@@ -166,10 +170,12 @@ vulnerability; merging Dependabot's security pull request unblocks the build. If
 can't be fetched, the build stops too rather than going ahead unchecked. When no fix is available
 yet, or the fix is a major version Dependabot is told to skip, a `NuGetAuditSuppress` entry for that
 one advisory in `Directory.Build.props`, with the reason and a date to look again, lets builds
-through.
+through. With .NET 8 out of support, that is the expected way out for an advisory against a
+framework package: Microsoft no longer publishes fixed 8.0 versions.
 
-Two kinds of package are outside that check: packages pulled in indirectly, which the .NET 8 SDK
-doesn't audit on restore, and the extensions the Functions SDK generates a separate project for
+Two kinds of package are outside that check: packages pulled in indirectly, which restore doesn't
+audit (`NuGetAuditMode` is set to `direct` in `Directory.Build.props`, rather than left to the SDK,
+whose default changes to `all` on .NET 10), and the extensions the Functions SDK generates a separate project for
 during the API build. The CI scan lists both, and a finding there shows as a warning on the run
 rather than failing it.
 

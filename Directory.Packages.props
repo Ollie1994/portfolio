@@ -11,8 +11,9 @@
   </PropertyGroup>
 
   <ItemGroup Label="Blazor client">
-    <!-- Framework-tied: these track the .NET version. Do not move to 10.x while
-         the API is pinned to net8.0 - see CLAUDE.md. -->
+    <!-- Framework-tied: these track the .NET version. They move to 10.x together
+         with every project's target framework in the .NET 10 migration (#28),
+         never on their own - see CLAUDE.md. -->
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="8.0.34" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="8.0.34" />
   </ItemGroup>
