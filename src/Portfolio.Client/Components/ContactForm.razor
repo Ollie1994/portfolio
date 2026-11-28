@@ -119,9 +119,21 @@ else
                    @bind="_website" />
         </div>
 
-        <button type="submit" class="btn btn-primary" disabled="@_sending" @ref="_submitButton">
-            @(_sending ? "Sending…" : "Send message")
-        </button>
+        @* aria-disabled, not disabled, while sending: a disabled button gives up focus, which
+           dropped to the page, and the form said nothing until the reply, up to the 30 s
+           timeout. This one keeps focus, and SubmitAsync ignores a second submit (#111).
+
+           One message while sending, for everyone: the status line beside the button. The
+           button keeps its name, since a screen reader also reads out a change to the name
+           of the focused button, which made two announcements. The line is in the page from
+           the start, empty, so its change is announced; the success panel and the error
+           message take over afterwards. *@
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary" aria-disabled="@(_sending ? "true" : null)" @ref="_submitButton">
+                Send message
+            </button>
+            <p class="form-status" role="status">@(_sending ? "Sending your message…" : "")</p>
+        </div>
 
         <p class="privacy-note">
             Your name, email address and message are stored in this site's application
@@ -150,9 +162,9 @@ else
     private ElementReference _sentHeading;
 
     // Where focus goes once the next render is in the DOM. Without it, errors appear
-    // with focus still on the button and nothing read out, and after sending focus
-    // drops to the page body: the button is disabled while sending, which takes
-    // focus off it, and on success it is gone altogether.
+    // with focus still on the button and nothing read out, and after a successful send
+    // focus drops to the page body, since the form and its button are gone. (While
+    // sending, the button is only aria-disabled, so it keeps focus.)
     private FocusTarget _focusAfterRender;
 
     private enum FocusTarget

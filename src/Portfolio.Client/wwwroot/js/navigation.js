@@ -24,7 +24,7 @@ let currentPage = null;
 // and afterNavigation queue settle(), which runs once the event is over and handles
 // whatever has arrived. Whichever is queued first does it all; the other finds nothing.
 let stepPending = false;
-let stepEndTimer = 0;
+let instantScrollTimer = 0;
 // The address the last history step was handled for, so that if afterNavigation ever
 // arrived after its step was handled, it does not scroll and move focus a second time.
 let stepHandledFor = null;
@@ -33,12 +33,8 @@ let navigationPending = null;
 window.addEventListener('popstate', () => {
     stepPending = true;
 
-    // So the browser puts the page back at once rather than gliding there (app.css).
-    // Removed once focus is placed, or after a second if no page follows. A second
-    // step replaces the first one's timer, which would otherwise end it too soon.
-    document.documentElement.classList.add('history-step');
-    clearTimeout(stepEndTimer);
-    stepEndTimer = setTimeout(endHistoryStep, 1000);
+    // So the browser puts the page back at once rather than gliding there.
+    startInstantScroll();
 
     setTimeout(settle);
 });
@@ -73,13 +69,33 @@ function settle() {
         // what is on screen. Nothing is scrolled here.
         afterRestore(() => focusAfterHistoryStep(entry, isNewPage));
     } else if (navigation !== null && location.href !== stepHandledFor) {
+        // The new page is drawn and at its top; a #fragment on it glides into view as
+        // links within a page do.
+        endInstantScroll();
         showTarget(navigation.fragment, navigation.isNewPage);
     }
 }
 
-function endHistoryStep() {
-    clearTimeout(stepEndTimer);
-    document.documentElement.classList.remove('history-step');
+// app.css's html.instant-scroll turns smooth scrolling off. Smooth scrolling is for links
+// within a page; applied to the browser's restore on Back and Forward, it glided there and
+// focus was placed before it arrived (#97), and applied to Blazor's move to the top of a
+// new page, every link to another page glided up from wherever the old one was (#111).
+// Set for both, and removed once the page is in place, or after a second if no page
+// follows. A second navigation replaces the first one's timer, which would end it early.
+function startInstantScroll() {
+    document.documentElement.classList.add('instant-scroll');
+    // Read back at once, so the browser applies the class now. Blazor scrolls to the top
+    // of the new page in the same task as the click, and Chrome's scrollTo then used the
+    // style from before the class, still smooth (measured; Back was unaffected because
+    // the browser's restore comes a frame later).
+    getComputedStyle(document.documentElement).scrollBehavior;
+    clearTimeout(instantScrollTimer);
+    instantScrollTimer = setTimeout(endInstantScroll, 1000);
+}
+
+function endInstantScroll() {
+    clearTimeout(instantScrollTimer);
+    document.documentElement.classList.remove('instant-scroll');
 }
 
 // Waits for the browser's scroll restore to finish. In Chrome it lands in the layout
@@ -126,7 +142,7 @@ function focusAfterHistoryStep(entry, isNewPage) {
         : [...document.querySelectorAll('a[href]')].find(a => a.getAttribute('href') === href && isOnScreen(a));
 
     focusWithoutScrolling(link ?? headingInView());
-    endHistoryStep();
+    endInstantScroll();
 }
 
 // The first heading showing below the sticky header; with none showing, the last one
@@ -221,6 +237,7 @@ document.addEventListener('click', event => {
     const samePage = url.origin === location.origin && url.pathname === location.pathname && url.search === location.search;
     if (url.origin === location.origin && !samePage) {
         leftBy.set(historyEntry(), link.getAttribute('href'));
+        startInstantScroll();
     }
 
     if (!url.hash || !samePage) {

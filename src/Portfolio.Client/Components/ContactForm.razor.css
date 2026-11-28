@@ -93,6 +93,27 @@
     margin-top: 0;
 }
 
+/* The visitor's own address, which can be long and has nowhere to break: without this
+   it ran past a narrow screen with a larger font, as the contact link did (#111). */
+#contact-sent-detail {
+    overflow-wrap: anywhere;
+}
+
+/* The button and, while sending, the status line beside it, below it when there is no
+   room. The line is empty otherwise and takes no space. */
+.form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+}
+
+.form-status {
+    margin: 0;
+    font-size: .9375rem;
+    color: var(--text-muted);
+}
+
 .privacy-note {
     margin: 1rem 0 0;
     font-size: .8125rem;

@@ -58,6 +58,10 @@
     --card: var(--grey-20);
     --text: var(--grey-190);
     --text-muted: var(--grey-130);
+    /* Large decorative text that should barely show, such as the 404 page's "404"
+       (aria-hidden). Never for anything meant to be read: about 1.7:1 in light and
+       1.85:1 in dark. */
+    --text-faint: var(--grey-60);
     --border: var(--grey-30);
 
     --header-height: 4rem;
@@ -81,6 +85,7 @@
         --card: #2E2D2C;
         --text: #F3F2F1;
         --text-muted: #C8C6C4;
+        --text-faint: #484644;
         --border: #3B3A39;
         --primary: #2899F5;
         --primary-hover: #4FADF7;
@@ -117,11 +122,10 @@ html {
     scroll-padding-top: calc(var(--header-height) + 1rem);
 }
 
-/* Back and Forward put the page where it was at once, as on any other site. The
-   smooth scrolling above is for links within a page; applied to the browser's own
-   restore, it glided there, and focus was placed before it arrived (#97).
-   navigation.js sets this class for the moment of the restore. */
-html.history-step {
+/* Arriving on another page, or back on one, is instant, as on any other site; the
+   smooth scrolling above is for links within a page. navigation.js sets this class for
+   the moment a page is drawn or restored (#97, #111). */
+html.instant-scroll {
     scroll-behavior: auto;
 }
 
@@ -243,6 +247,17 @@ code {
 
 .btn-secondary:hover { background: var(--bg-subtle); color: var(--text); text-decoration: none; }
 
+/* A button that is busy rather than disabled: it keeps focus (the contact form, #111),
+   so it is dimmed by its aria-disabled instead of by :disabled. */
+.btn[aria-disabled="true"] {
+    opacity: .65;
+    cursor: progress;
+}
+
+/* Nor does it react to a hover or a press, which it would ignore. */
+.btn-primary[aria-disabled="true"]:hover,
+.btn-primary[aria-disabled="true"]:active { background: var(--primary); }
+
 /* Tech stack pill. Accent colour is set per-item so the stack reads as the
    Microsoft palette rather than a single flat colour. */
 .tech-pill {
@@ -303,7 +318,7 @@ main:has(> .section-alt:last-child) + .site-footer {
     font-weight: 700;
     line-height: 1;
     letter-spacing: -.04em;
-    color: var(--grey-60);
+    color: var(--text-faint);
 }
 
 /* ==========================================================================

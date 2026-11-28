@@ -91,6 +91,15 @@
         background: var(--surface);
         box-shadow: var(--shadow-md);
         display: none;
+        /* No taller than the screen below the header (the header's height plus its 3px
+           rule): on a short screen, such as a laptop at 300-400% zoom, the last links were
+           below the bottom edge, still taking focus but out of reach, since the panel
+           moves with the sticky header. It scrolls instead, and focusing a link scrolls
+           it into view. dvh where supported, so a phone's browser bars are allowed for. */
+        max-height: calc(100vh - var(--header-height) - 3px);
+        max-height: calc(100dvh - var(--header-height) - 3px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
 
     .nav.is-open {
