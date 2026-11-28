@@ -1,6 +1,8 @@
+/* min(15rem, 100%), as the other grids: with a larger browser font, 15rem is wider than
+   a narrow screen, and the cards ran past it (#111). */
 .cert-featured {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
     gap: 1.25rem;
     margin-top: 1.75rem;
 }

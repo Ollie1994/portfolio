@@ -119,9 +119,15 @@ else
                    @bind="_website" />
         </div>
 
-        <button type="submit" class="btn btn-primary" disabled="@_sending" @ref="_submitButton">
+        @* aria-disabled, not disabled, while sending: a disabled button gives up focus, which
+           dropped to the page, and the form said nothing until the reply, up to the 30 s
+           timeout. This one keeps focus, and SubmitAsync ignores a second submit. The status
+           line is in the page from the start, so a screen reader announces its change once
+           (#111); the success panel and the error message take over afterwards. *@
+        <button type="submit" class="btn btn-primary" aria-disabled="@(_sending ? "true" : null)" @ref="_submitButton">
             @(_sending ? "Sending…" : "Send message")
         </button>
+        <p class="visually-hidden" role="status">@(_sending ? "Sending your message…" : "")</p>
 
         <p class="privacy-note">
             Your name, email address and message are stored in this site's application

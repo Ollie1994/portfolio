@@ -65,3 +65,9 @@
     gap: 1.25rem;
     margin-top: 1.75rem;
 }
+
+/* One unbreakable string: with a larger browser font on a narrow screen it ran past the
+   edge (#111). Allowed to break anywhere, which an address read once can afford. */
+.contact-email {
+    overflow-wrap: anywhere;
+}
