@@ -23,4 +23,9 @@
     <ProjectReference Include="..\Portfolio.Shared\Portfolio.Shared.csproj" />
   </ItemGroup>
 
+  <!-- JsonBody.LimitedStream is tested directly, overload by overload (#98). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Portfolio.Tests" />
+  </ItemGroup>
+
 </Project>

@@ -77,7 +77,7 @@ public static class JsonBody
     /// Thrown only by <see cref="LimitedStream"/>, so catching it cannot mistake some
     /// other failure inside the serializer for an oversized body.
     /// </summary>
-    private sealed class LimitExceededException : Exception
+    internal sealed class LimitExceededException : Exception
     {
         public LimitExceededException()
             : base("Request body exceeded the permitted size.")
@@ -94,8 +94,11 @@ public static class JsonBody
     /// the overrun. The serializer asks for a whole buffer at a time (16 KB, more as
     /// it grows for a long string), so checking only after the read let a single
     /// read go that far past the limit.
+    ///
+    /// Internal rather than private so the tests can call each read overload directly:
+    /// the serializer only ever uses the Memory one, and the others must be bounded too.
     /// </summary>
-    private sealed class LimitedStream(Stream inner, long limit) : Stream
+    internal sealed class LimitedStream(Stream inner, long limit) : Stream
     {
         private long _read;
 
