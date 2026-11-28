@@ -59,7 +59,21 @@ swa start
 Then open <http://localhost:4280>. Calling the Functions host directly on `:7071` bypasses the
 Static Web Apps routing layer and won't reflect production.
 
-No storage emulator is needed. `local.settings.json` points `AzureWebJobsStorage` at one
+The Functions host needs `src/Portfolio.Api/local.settings.json`, which is not in the repository
+(it is gitignored, as it is where local secrets would go). A fresh clone has to create it; nothing
+in it is secret:
+
+```json
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated"
+  }
+}
+```
+
+No storage emulator is needed. That file points `AzureWebJobsStorage` at one
 (`UseDevelopmentStorage=true`), but the API's only trigger is HTTP, which uses no storage:
 `func start` serves `/api/contact` with no emulator running. With `--verbose`, the host's health
 check then reports `Unable to access AzureWebJobsStorage` every 25 seconds or so; that is
@@ -172,8 +186,12 @@ Enforced by the build rather than by convention:
 - `.editorconfig` holds style, naming and the documented analyzer suppressions: two for the
   whole solution, and two scoped to the tests
 
-`main` requires a pull request with `Build and Test` passing. CI runs build, tests, a formatting
-check and a vulnerable-package scan. Every pull request gets its own preview environment.
+A change reaches `main` through a pull request with `Build and Test` passing, as a branch ruleset
+requires. The repository's admin role may bypass it, and the branch need not be up to date with
+`main` first. CI runs build, tests, a formatting check and a vulnerable-package scan. Every pull
+request into `main` gets its own preview environment, up to the free tier's three at a time, except
+Dependabot's and those from forks: runs for them can't use the deployment token, to deploy a
+preview or to remove one.
 
 **A known vulnerability in a package the site's projects reference directly fails the build**,
 everywhere: CI, the deploy and local builds. The restore step checks each of those packages against
@@ -186,16 +204,18 @@ through. With .NET 8 out of support, that is the expected way out for an advisor
 framework package: Microsoft no longer publishes fixed 8.0 versions.
 
 Two kinds of package are outside that check: packages pulled in indirectly, which restore doesn't
-audit (`NuGetAuditMode` is set to `direct` in `Directory.Build.props`, rather than left to the SDK,
-whose default changes to `all` on .NET 10), and the extensions the Functions SDK generates a separate project for
-during the API build. The CI scan lists both, and a finding there shows as a warning on the run
-rather than failing it.
+audit (`NuGetAuditMode` is set to `direct` in `Directory.Build.props`, rather than left to the
+SDK, whose default changes to `all` on .NET 10), and the extensions the Functions SDK generates a
+separate project for during the API build. The CI scan lists both, and a finding there shows as a
+warning on the run rather than failing it.
 
 After every deploy, to production or to a preview, the deploy workflow checks the site it just
 deployed rather than trusting the deploy step's success. It checks that a page and a deep link
-serve the app with the security headers, that the content is from this deploy, and that the API
-rejects an invalid message with the expected field errors. It never sends a valid message, since
-that would be logged as a real submission.
+serve the app with a `Content-Security-Policy` header (the site's security headers all come from
+`staticwebapp.config.json`, so one shows the file took effect), that the content is from this
+deploy, that an unknown address answers 404, and that the API rejects an invalid message with the
+expected field errors and its own `nosniff` and `no-store` headers. It never sends a valid message,
+since that would be logged as a real submission.
 
 ## Security headers
 
