@@ -62,9 +62,14 @@ jobs:
       # every host under *.azurestaticapps.net answers 404, made-up ones included, so a
       # guessed name that had drifted from Azure's would have passed while the preview
       # stayed up (#99). The deploy action comments the address on the pull request
-      # each time it deploys one, so the last such comment by github-actions[bot] is
-      # the address Azure gave. No such comment means no preview was ever deployed: a
-      # deploy that failed, or a pull request closed before one finished.
+      # each time it deploys one ("Your stage site is ready! Visit it here: ..."), so the
+      # last such comment is the address Azure gave.
+      #
+      # With no such comment, usually no preview was deployed: a deploy that failed, or
+      # a pull request closed before one finished. But the comment can also be missing
+      # when one was (not posted, or deleted), so the address built from the number is
+      # checked instead. A 200 there still catches a preview left up; a 404 proves
+      # less, and the notice says so.
       #
       # After the close step, so nothing here can stop the cleanup itself.
       - name: Confirm the preview is gone
@@ -73,15 +78,31 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -o pipefail
-          # Only github-actions[bot]: anyone can comment on a public pull request, and
-          # a fork's workflows cannot post as it. The address must also look like one.
-          bodies=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \
-            --jq '.[] | select(.user.login == "github-actions[bot]") | .body')
-          url=$(printf '%s\n' "$bodies" | grep -oE 'https://[a-z0-9-]+(\.[a-z0-9-]+)*\.azurestaticapps\.net' | tail -n 1 || true)
+
+          # Only comments by github-actions[bot] in the deploy action's own words, so a
+          # person's comment, or another workflow's mentioning some other address,
+          # cannot stand in for it. (A fork's workflows cannot post as that account; a
+          # branch in this repository can change its own workflow and could, but anyone
+          # able to push one has far easier ways to do harm.)
+          read_comments() {
+            gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \
+              --jq '.[] | select(.user.login == "github-actions[bot]") | .body'
+          }
+          if ! bodies=$(read_comments); then
+            sleep 10
+            if ! bodies=$(read_comments); then
+              echo "::error::Could not read pull request $PR's comments, which give the preview's address, so whether the preview is gone was not checked. The close step itself has already run."
+              exit 1
+            fi
+          fi
+
+          url=$(printf '%s\n' "$bodies" \
+            | grep -oE 'Your stage site is ready! Visit it here: https://[a-z0-9-]+(\.[a-z0-9-]+)*\.azurestaticapps\.net' \
+            | tail -n 1 | sed 's/.*Visit it here: //' || true)
 
           if [ -z "$url" ]; then
-            echo "::notice::No preview was deployed for pull request $PR (no deploy comment on it), so there is none to confirm gone."
-            exit 0
+            url="https://ambitious-coast-0312a8e0f-$PR.eastus2.7.azurestaticapps.net"
+            echo "::notice::No deploy comment on pull request $PR. Usually that means no preview was deployed, but the comment can also be missing, so this checks the address built from the number instead: $url. A 200 would mean a preview is still up; a 404 proves less, since every host under azurestaticapps.net answers 404."
           fi
 
           for attempt in $(seq 1 12); do
