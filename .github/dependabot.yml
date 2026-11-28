@@ -19,8 +19,8 @@ updates:
     ignore:
       # Framework-tied packages: their major version tracks the .NET version,
       # so a major bump silently drags the project off net8.0. Moving to .NET 10
-      # is a deliberate migration gated on Azure Static Web Apps supporting
-      # dotnet-isolated:10.0 - never an automatic PR. See CLAUDE.md.
+      # is a deliberate migration (#28), blocked while Azure rejects .NET 10 API
+      # deploys - never an automatic PR. See CLAUDE.md.
       - dependency-name: "Microsoft.AspNetCore.*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.Extensions.*"

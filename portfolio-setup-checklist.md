@@ -2,7 +2,7 @@
 
 **Stack:** Blazor WebAssembly (C#) · Azure Static Web Apps (Free tier) · Azure Functions (C#, isolated) · GitHub Actions CI/CD · VS Code
 
-**Target framework:** .NET 8 (LTS) — required for Static Web Apps managed-Functions compatibility (do NOT use .NET 10 for the API; SWA does not support it yet).
+**Target framework:** .NET 8 (LTS), out of support since 10 November 2026. Static Web Apps now lists .NET 10 for managed Functions, but Azure rejects a .NET 10 API deploy, so the move (#28) waits on Azure. Do not use .NET 9: its support ended the same day.
 
 ---
 
@@ -41,7 +41,7 @@ Functions extensions, so VS Code offers them when the folder is opened.
 - [x] **Blazor WebAssembly project** — the frontend (portfolio UI) — `src/Portfolio.Client`
 - [x] **Azure Functions project (C#, isolated worker)** — the `/api` backend — `src/Portfolio.Api` (net8.0, one HTTP-triggered `ContactFunction`)
 - [x] **Shared class library project** — data models shared between Blazor client and Functions API — `src/Portfolio.Shared`
-- [x] **`staticwebapp.config.json`** — routing/navigation fallback + `"apiRuntime": "dotnet-isolated:8.0"`; must live in the Blazor client's `wwwroot/` folder (see reminders below), **not** at the repo root — verified present in `dotnet publish` output
+- [x] **`staticwebapp.config.json`** — page routes, 404 handling, security headers + `"apiRuntime": "dotnet-isolated:8.0"`; must live in the Blazor client's `wwwroot/` folder (see reminders below), **not** at the repo root — verified present in `dotnet publish` output
 - [x] **`global.json`** at the repo root — pins the SDK to 8.x so a newer SDK installed later can't silently drift the build off .NET 8 — `8.0.100` + `rollForward: latestMinor` (floor, **not** an exact pin: Azure's Oryx build server ships 8.0.420, so pinning an exact local patch version fails CI)
 - [x] **Azure Static Web Apps resource** — hosting resource in the Azure Portal (Free SKU), connected to the GitHub repo — East US 2, live at [ambitious-coast-0312a8e0f.7.azurestaticapps.net](https://ambitious-coast-0312a8e0f.7.azurestaticapps.net)
 - [x] **GitHub Actions workflow file** — auto-generated on SWA creation; lives in `.github/workflows/` — `azure-static-web-apps-ambitious-coast-0312a8e0f.yml`, deploy verified green
@@ -65,7 +65,7 @@ Functions extensions, so VS Code offers them when the folder is opened.
 - `staticwebapp.config.json`: `"platform": { "apiRuntime": "dotnet-isolated:8.0" }`
 - These two version values **must match**.
 - `global.json`: `{ "sdk": { "version": "8.0.100", "rollForward": "latestMinor" } }` — keeps `dotnet new` / `dotnet build` on .NET 8 regardless of what else is installed on the machine.
-- **`staticwebapp.config.json` location:** it must end up in the *published output* root, so for Blazor WebAssembly it belongs in the client project's `wwwroot/` folder (e.g. `src/Portfolio.Client/wwwroot/`), where the build copies it out. Placed at the repo root it is silently ignored — the app works locally and only breaks on deep-link refresh in production, with the SPA navigation fallback gone.
+- **`staticwebapp.config.json` location:** it must end up in the *published output* root, so for Blazor WebAssembly it belongs in the client project's `wwwroot/` folder (e.g. `src/Portfolio.Client/wwwroot/`), where the build copies it out. Placed at the repo root it is silently ignored — the app works locally and only breaks in production: without its routes, opening or refreshing a project page gets Azure's own 404 page instead of the app.
 - Managed Functions on the free tier support **HTTP triggers only** (fine for a contact form or data endpoint; cron/stateful workflows would need the paid Standard plan + "bring your own Functions").
 
 ### Deployment gotchas actually hit (first deploy took 3 attempts)
