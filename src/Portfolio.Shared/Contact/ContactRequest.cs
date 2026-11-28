@@ -20,6 +20,10 @@ public sealed record ContactRequest
     /// autofill has nothing to match, and carries each password manager's opt-out
     /// (see ContactForm.razor). The property keeps its name as part of the API
     /// contract; nothing a person sees uses it.
+    ///
+    /// The one string with no length limit of its own, on purpose: any value that is
+    /// not blank discards the message, so a limit could change no outcome, and nothing
+    /// of it is stored or logged. The 16 KB body limit bounds it like everything else.
     /// </summary>
     public string? Website { get; init; }
 }
