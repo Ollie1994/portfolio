@@ -402,6 +402,161 @@ public class ContactValidatorTests
         Assert.True(result.IsValid, string.Join("; ", result.Errors.Select(e => e.Message)));
     }
 
+    // #109: what #103 still let through. Non-spacing marks and unassigned code points
+    // that show nothing, lone accents, invisible text in tag characters outside a
+    // flag, stacked accents in a name, and lookalike email domains.
+
+    [Theory]
+    [InlineData("\uFE0F")]
+    [InlineData("\u034F")]
+    [InlineData("\u180B")]
+    [InlineData("\uDB40\uDD00")]
+    [InlineData("\u2065")]
+    [InlineData("\u0378")]
+    [InlineData("\u0301")]
+    [InlineData("\u0301\u0301 \u0301")]
+    public void Validate_NameOfIgnorableUnassignedOrLoneMarks_IsBlank(string name)
+    {
+        var result = ContactValidator.Validate(Valid(name: name));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Please tell me your name.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("\uFE0F\uFE0F\uFE0F\uFE0F\uFE0F\uFE0F\uFE0F\uFE0F\uFE0F\uFE0F")]
+    [InlineData("\u034F\u034F\u034F\u034F\u034F\u034F\u034F\u034F\u034F\u034F")]
+    [InlineData("\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301")]
+    [InlineData("\uFFF0\uFFF0\uFFF0\uFFF0\uFFF0\uFFF0\uFFF0\uFFF0\uFFF0\uFFF0")]
+    [InlineData("\u0378\u0378\u0378\u0378\u0378\u0378\u0378\u0378\u0378\u0378")]
+    public void Validate_MessageOfIgnorableUnassignedOrLoneMarks_IsEmpty(string message)
+    {
+        var result = ContactValidator.Validate(Valid(message: message));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("The message is empty.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("a\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301")]
+    [InlineData("hello\uFE0F\uFE0F\uFE0F\uFE0F\uFE0F")]
+    [InlineData("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67")]
+    [InlineData("Hej\u2065\u2065\u2065\u2065\u2065\u2065\u2065 da")]
+    public void Validate_MessagePaddedWithMarksOrIgnorables_IsTooShort(string message)
+    {
+        var result = ContactValidator.Validate(Valid(message: message));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal($"Please write at least {ContactLimits.MessageMinLength} characters.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("Ad\u034Fa")]
+    [InlineData("Ada\u2065")]
+    [InlineData("Ada\uFFF0")]
+    [InlineData("Ada\u180Ex")]
+    [InlineData("Ade\u0301\u0301\u0301\u0301\u0301")]
+    [InlineData("Za\u0301\u0302\u0303\u0304\u0305\u0306\u0307\u0308\u0309\u030A\u030B\u030C\u030D\u030E\u030F\u0310\u0311\u0312\u0313lgo")]
+    public void Validate_HiddenOrStackedCharacterInName_IsRejected(string name)
+    {
+        var result = ContactValidator.Validate(Valid(name: name));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Name contains a character that isn't allowed.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("Ada \u2764\uFE0F")]
+    [InlineData("Nguy\u1EC5n")]
+    [InlineData("Nguye\u0302\u0303n")]
+    [InlineData("Ade\u0301\u0302\u0303\u0304")]
+    [InlineData("\u845B\uDB40\uDD00 Taro")]
+    public void Validate_NamesTheStricterRulesMustKeep_AreValid(string name)
+    {
+        var result = ContactValidator.Validate(Valid(name: name));
+
+        Assert.True(result.IsValid, string.Join("; ", result.Errors.Select(e => e.Message)));
+    }
+
+    [Theory]
+    [InlineData("Hi, keen to chat about the role." + TagA + TagA + TagA + TagA + TagA)]
+    [InlineData("\uD83C\uDFF4\uDB40\uDC67\uDB40\uDC62 hello, a flag that never ends")]
+    [InlineData("\uD83C\uDFF4\uDB40\uDC01\uDB40\uDC7F hello, a language tag in a flag")]
+    [InlineData("Hello there, a flag left open at the end \uD83C\uDFF4\uDB40\uDC67\uDB40\uDC62")]
+    [InlineData("Hello there, a stray cancel tag \uDB40\uDC7F in the middle")]
+    public void Validate_TagCharactersOutsideAFlag_AreRejected(string message)
+    {
+        var result = ContactValidator.Validate(Valid(message: message));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("The message contains a character that isn't allowed.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("hr@micr\u043Esoft.com")]
+    [InlineData("ada@\u03B1\u03B2.gr")]
+    [InlineData("ada@example.\u0440\u0444")]
+    [InlineData("ada@exa\u0301mple.com")]
+    public void Validate_EmailDomainOutsideLatinLetters_IsRejected(string email)
+    {
+        var result = ContactValidator.Validate(Valid(email: email));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("The part after the @ can only use Latin letters.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("info@r\u00E4ksm\u00F6rg\u00E5s.se")]
+    [InlineData("ada@m\u00FCnchen.de")]
+    [InlineData("\u0438\u0432\u0430\u043D@example.com")]
+    public void Validate_EmailsTheStricterRulesMustKeep_AreValid(string email)
+    {
+        var result = ContactValidator.Validate(Valid(email: email));
+
+        Assert.True(result.IsValid, string.Join("; ", result.Errors.Select(e => e.Message)));
+    }
+
+    [Fact]
+    public void Validate_EmailWithInvisibleMarkInIt_DoesNotLookLikeAnEmail()
+    {
+        var result = ContactValidator.Validate(Valid(email: "ada@exam\uFE0Fple.com"));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("That doesn't look like an email address.", error.Message);
+    }
+
+    // Boundaries no test covered (#109): each a mutation that passed every test.
+    [Fact]
+    public void Validate_EmailWithNothingBeforeTheDomainsDot_IsRejected()
+    {
+        var result = ContactValidator.Validate(Valid(email: "ada@.example.com"));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("That doesn't look like an email address.", error.Message);
+    }
+
+    [Fact]
+    public void Validate_FirstDirectionControlInMessage_IsRejected()
+    {
+        var result = ContactValidator.Validate(Valid(message: "Hello there \u202Aembedded text."));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("The message contains a character that isn't allowed.", error.Message);
+    }
+
+    [Fact]
+    public void Validate_MessagePaddedPastTheMaximumWithZeroWidthSpaces_IsTooLong()
+    {
+        // The maximum bounds what is stored, so it counts every UTF-16 unit, invisible
+        // ones included, unlike the minimum.
+        var message = new string('a', ContactLimits.MessageMaxLength - 10) + new string((char)0x200B, 20);
+
+        var result = ContactValidator.Validate(Valid(message: message));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal($"Message must be {ContactLimits.MessageMaxLength} characters or fewer.", error.Message);
+    }
+
     // What the rules must keep letting through: real names and real messages.
     [Theory]
     [InlineData("Åsa Öberg-Ärlig", "Hej! Jag skulle vilja prata om en roll.")]

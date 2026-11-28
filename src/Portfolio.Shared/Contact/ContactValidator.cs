@@ -47,7 +47,7 @@ public static class ContactValidator
         {
             errors.Add(new ValidationError(nameof(ContactRequest.Name), "Name must be a single line."));
         }
-        else if (name.EnumerateRunes().Any(IsNotAllowedInName))
+        else if (name.EnumerateRunes().Any(IsNotAllowedInName) || HasStackedMarks(name))
         {
             errors.Add(new ValidationError(nameof(ContactRequest.Name), "Name contains a character that isn't allowed."));
         }
@@ -79,6 +79,10 @@ public static class ContactValidator
         {
             errors.Add(new ValidationError(nameof(ContactRequest.Email), "That doesn't look like an email address."));
         }
+        else if (HasNonLatinDomain(email))
+        {
+            errors.Add(new ValidationError(nameof(ContactRequest.Email), "The part after the @ can only use Latin letters."));
+        }
     }
 
     private static void ValidateMessage(string message, List<ValidationError> errors)
@@ -99,7 +103,8 @@ public static class ContactValidator
                 nameof(ContactRequest.Message),
                 $"Message must be {ContactLimits.MessageMaxLength} characters or fewer."));
         }
-        else if (message.Any(c => (char.IsControl(c) && c is not ('\r' or '\n' or '\t')) || IsDirectionControl(c)))
+        else if (message.Any(c => (char.IsControl(c) && c is not ('\r' or '\n' or '\t')) || IsDirectionControl(c))
+            || HasTagsOutsideFlags(message))
         {
             errors.Add(new ValidationError(nameof(ContactRequest.Message), "The message contains a character that isn't allowed."));
         }
@@ -130,68 +135,175 @@ public static class ContactValidator
     // Whole characters (runes), not UTF-16 units, from here on: a character beyond
     // U+FFFF arrives as two surrogate halves, each of which reports the category
     // "Surrogate", so the Unicode tag characters (U+E0000 to U+E007F), invisible and
-    // used to hide text, passed every check made one char at a time.
+    // used to hide text, passed every check made one char at a time. And where what
+    // counts is what a reader sees, grapheme clusters: one letter with any number of
+    // accents on it is one character on screen.
 
     /// <summary>
-    /// Shows nothing on screen: whitespace, control characters, format characters
-    /// (zero-width spaces, byte order marks, direction marks, tag characters) and the
-    /// letters and symbols that are drawn blank. A field made only of these is blank,
-    /// however long it is.
+    /// Shows nothing on screen: whitespace, control and format characters, the
+    /// characters Unicode says to ignore when displaying text, code points with no
+    /// character assigned, and the blank Braille pattern. A field made only of these is
+    /// blank, however long it is.
     /// </summary>
     private static bool IsInvisible(Rune r) =>
-        Rune.IsWhiteSpace(r) || Rune.IsControl(r) || IsFormat(r) || IsDrawnBlank(r);
+        Rune.IsWhiteSpace(r) || Rune.IsControl(r) || IsFormat(r) || IsDefaultIgnorable(r) || IsUnassigned(r) || IsDrawnBlank(r);
 
     private static bool IsFormat(Rune r) => Rune.GetUnicodeCategory(r) == UnicodeCategory.Format;
 
     /// <summary>
-    /// Letters and symbols with no visible shape, the usual way to make a name that
-    /// looks empty: the Hangul fillers (U+115F, U+1160, U+3164, U+FFA0) and the blank
-    /// Braille pattern (U+2800). Their categories say "letter" and "symbol", so only a
-    /// list catches them.
+    /// Code points with no character assigned in the Unicode version this runtime
+    /// knows (.NET 8: Unicode 15.0). They have no glyph. A character added in a later
+    /// version counts here until the runtime moves on, the same in the browser and the
+    /// API, since both run .NET 8.
     /// </summary>
-    private static bool IsDrawnBlank(Rune r) => r.Value is 0x115F or 0x1160 or 0x3164 or 0xFFA0 or 0x2800;
+    private static bool IsUnassigned(Rune r) => Rune.GetUnicodeCategory(r) == UnicodeCategory.OtherNotAssigned;
+
+    private static bool IsMark(Rune r) =>
+        Rune.GetUnicodeCategory(r) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
+
+    /// <summary>
+    /// Unicode's Default_Ignorable_Code_Point property (DerivedCoreProperties.txt):
+    /// characters to show as nothing when they cannot be rendered. Not a category, so
+    /// a list. #103 caught the format characters among them; this adds the rest
+    /// (#109): variation selectors, the combining grapheme joiner, the Mongolian and
+    /// Khmer ones, the Hangul fillers and the unassigned code points reserved for
+    /// more of the same. Most are harmless inside text, but a field made of them
+    /// showed nothing and still counted.
+    /// </summary>
+    private static bool IsDefaultIgnorable(Rune r) => r.Value is
+        0x00AD or 0x034F or 0x061C or 0x115F or 0x1160 or 0x17B4 or 0x17B5
+        or (>= 0x180B and <= 0x180F) or (>= 0x200B and <= 0x200F) or (>= 0x202A and <= 0x202E)
+        or (>= 0x2060 and <= 0x206F) or 0x3164 or (>= 0xFE00 and <= 0xFE0F) or 0xFEFF or 0xFFA0
+        or (>= 0xFFF0 and <= 0xFFF8) or (>= 0x1BCA0 and <= 0x1BCA3) or (>= 0x1D173 and <= 0x1D17A)
+        or (>= 0xE0000 and <= 0xE0FFF);
+
+    /// <summary>
+    /// The blank Braille pattern (U+2800), a symbol drawn as nothing and not on
+    /// Unicode's ignorable list, so only naming it catches it.
+    /// </summary>
+    private static bool IsDrawnBlank(Rune r) => r.Value == 0x2800;
 
     /// <summary>
     /// The joiners: zero-width non-joiner (U+200C), which Persian and Indic names
-    /// need, and zero-width joiner (U+200D), which builds emoji sequences. The only
-    /// format characters a name may contain.
+    /// need, and zero-width joiner (U+200D), which builds emoji sequences.
     /// </summary>
     private static bool IsJoiner(Rune r) => r.Value is 0x200C or 0x200D;
 
     /// <summary>
-    /// In a name: control characters, every other format character (zero-width
-    /// spaces, direction marks and overrides, tag characters), and blank-drawn
-    /// characters. Each can hide text in, or change the look of, the name shown when
-    /// the message is read. The cost is the flag emoji of England, Scotland and Wales,
-    /// which are built from tag characters.
+    /// Variation selectors pick a form of the character before them: U+FE0F makes ❤
+    /// an emoji, and U+E0100 onwards pick variants of CJK ideographs.
     /// </summary>
-    private static bool IsNotAllowedInName(Rune r) =>
-        Rune.IsControl(r) || (IsFormat(r) && !IsJoiner(r)) || IsDrawnBlank(r);
-
-    private static bool HasVisibleCharacter(string? value) =>
-        !string.IsNullOrEmpty(value) && value.EnumerateRunes().Any(r => !IsInvisible(r));
+    private static bool IsVariationSelector(Rune r) => r.Value is (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0100 and <= 0xE01EF);
 
     /// <summary>
-    /// The message's length for the minimum, in the same UTF-16 units as the maximum.
-    /// Spaces and line breaks between words count, as they always have. Invisible
-    /// characters at either end do not, including whitespace kept inside a zero-width
-    /// character, and neither do format or blank-drawn characters anywhere, so ten
-    /// zero-width spaces, or one letter padded out with them, are not a message.
+    /// In a name: control characters, unassigned code points, the blank Braille
+    /// pattern, and every format or ignorable character except the joiners and the
+    /// variation selectors that names with emoji or some scripts need. Each of the
+    /// rest can hide text in, or change the look of, the name shown when the message
+    /// is read. The cost is the flag emoji of England, Scotland and Wales, which are
+    /// built from tag characters.
+    /// </summary>
+    private static bool IsNotAllowedInName(Rune r) =>
+        Rune.IsControl(r) || IsUnassigned(r) || IsDrawnBlank(r)
+        || ((IsFormat(r) || IsDefaultIgnorable(r)) && !IsJoiner(r) && !IsVariationSelector(r));
+
+    /// <summary>
+    /// The most combining marks one character of a name may carry. Real writing uses
+    /// two or three on a letter at most (Vietnamese, Thai); dozens stacked on one
+    /// letter ("Zalgo" text) smear over the text around the name where it is shown.
+    /// </summary>
+    private const int MaxMarksPerCharacter = 4;
+
+    private static bool HasStackedMarks(string name) =>
+        TextElements(name).Any(character => character.EnumerateRunes().Count(IsMark) > MaxMarksPerCharacter);
+
+    /// <summary>
+    /// Something a reader can see: a character that is neither invisible nor a mark,
+    /// since a mark shows only on a character before it. So a field of nothing but
+    /// accents, or of variation selectors, is blank.
+    /// </summary>
+    private static bool HasVisibleCharacter(string? value) =>
+        !string.IsNullOrEmpty(value) && value.EnumerateRunes().Any(r => !IsInvisible(r) && !IsMark(r));
+
+    /// <summary>
+    /// The message's length for the minimum, in characters as a reader sees them
+    /// (grapheme clusters): a letter with its accents counts once, and so does an
+    /// emoji. Spaces and line breaks between words count, as they always have.
+    /// Invisible characters at either end do not, including whitespace kept inside a
+    /// zero-width character, and neither does anything invisible between words. So
+    /// ten zero-width spaces, or one letter padded out with them or with accents, are
+    /// not a message. The maximum stays in UTF-16 units: it bounds what is stored.
     /// </summary>
     private static int VisibleLength(string message)
     {
-        var runes = message.EnumerateRunes().ToArray();
-        var first = Array.FindIndex(runes, r => !IsInvisible(r));
+        var characters = TextElements(message);
+        var first = characters.FindIndex(HasVisibleCharacter);
         if (first < 0)
         {
             return 0;
         }
 
-        var last = Array.FindLastIndex(runes, r => !IsInvisible(r));
+        var last = characters.FindLastIndex(HasVisibleCharacter);
 
-        return runes[first..(last + 1)]
-            .Where(r => !IsFormat(r) && !IsDrawnBlank(r))
-            .Sum(r => r.Utf16SequenceLength);
+        return characters
+            .Skip(first)
+            .Take(last - first + 1)
+            .Count(character => HasVisibleCharacter(character) || character.EnumerateRunes().All(Rune.IsWhiteSpace));
+    }
+
+    /// <summary>
+    /// The text split into what a reader sees as single characters. StringInfo's
+    /// segmentation is built into the runtime, not ICU, so it works the same under
+    /// InvariantGlobalization in the browser.
+    /// </summary>
+    private static List<string> TextElements(string text)
+    {
+        var elements = new List<string>();
+        var enumerator = StringInfo.GetTextElementEnumerator(text);
+        while (enumerator.MoveNext())
+        {
+            elements.Add(enumerator.GetTextElement());
+        }
+
+        return elements;
+    }
+
+    /// <summary>
+    /// Tag characters (U+E0000 to U+E007F) only as the flag emoji of England,
+    /// Scotland and Wales use them: U+1F3F4, then tags, ended by the cancel tag
+    /// U+E007F. Anywhere else a run of tags is ASCII text hidden from view, invisible
+    /// in the portal but read by anything that processes the text, such as a tool
+    /// asked to summarise the messages (#109).
+    /// </summary>
+    private static bool HasTagsOutsideFlags(string message)
+    {
+        var inFlag = false;
+        var previous = 0;
+
+        foreach (var rune in message.EnumerateRunes())
+        {
+            var value = rune.Value;
+            if (value is >= 0xE0000 and <= 0xE007F)
+            {
+                // A tag continues a flag, or starts one right after the black flag;
+                // the flags only use U+E0020 onwards.
+                if ((!inFlag && previous != 0x1F3F4) || value < 0xE0020)
+                {
+                    return true;
+                }
+
+                inFlag = value != 0xE007F;
+            }
+            else if (inFlag)
+            {
+                // A flag that never ended.
+                return true;
+            }
+
+            previous = value;
+        }
+
+        return inFlag;
     }
 
     /// <summary>
@@ -229,4 +341,20 @@ public static class ContactValidator
 
         return dot > 0 && dot < domain.Length - 1;
     }
+
+    /// <summary>
+    /// The part after the @ in Latin letters only (#109): ASCII, and the accented
+    /// Latin letters of Swedish and other European domains (U+00C0 to U+024F, and
+    /// U+1E00 to U+1EFF for Vietnamese). A domain with a Cyrillic or Greek letter that
+    /// looks like a Latin one displays as another domain (micr, a Cyrillic o, soft.com
+    /// reads as Microsoft's), and a reply would go to whoever owns the lookalike.
+    /// </summary>
+    private static bool HasNonLatinDomain(string email)
+    {
+        var domain = email[(email.IndexOf('@', StringComparison.Ordinal) + 1)..];
+        return domain.EnumerateRunes().Any(r => !r.IsAscii && !IsLatinLetter(r));
+    }
+
+    private static bool IsLatinLetter(Rune r) =>
+        Rune.IsLetter(r) && r.Value is (>= 0x00C0 and <= 0x024F) or (>= 0x1E00 and <= 0x1EFF);
 }
