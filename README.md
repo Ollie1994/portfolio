@@ -231,10 +231,17 @@ The API sets its own `X-Content-Type-Options` and `Cache-Control: no-store`, sin
 don't reach `/api/*`, and `host.json` stops the Functions host adding Application Insights'
 `Request-Context` header, which would name the telemetry resource to anyone who asks.
 
-Static Web Apps' built-in sign-in, which nothing here uses, is switched off: each
-`/.auth/login/<provider>` (GitHub, Microsoft, Google, Facebook, Twitter) answers 404 rather than
-starting a login. `/index.html` redirects to
-`/`, so the home page has one address. The deploy check verifies all three after every deploy.
+`/index.html` redirects to `/`, so the home page has one address rather than a second one that
+showed "Page not found". The deploy check verifies the redirect and the missing `Request-Context`
+header after every deploy.
+
+Static Web Apps' built-in sign-in (`/.auth/login/github` and other providers) stays reachable,
+though nothing here uses it. On the Free plan it can't be switched off: a route that answers 404
+for a provider's path is the documented way, but routes match case-sensitively and the sign-in
+handler doesn't, so `/.auth/login/GitHub` still reached GitHub's login past such a route, and a
+wildcard route on `/.auth` is ignored (both measured). It grants nothing, because no route
+requires a role and the API is anonymous. A route that ever requires one means dealing with
+sign-in first.
 
 ## Cost
 
