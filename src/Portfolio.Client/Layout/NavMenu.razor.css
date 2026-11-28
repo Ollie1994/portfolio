@@ -59,6 +59,17 @@
     border-radius: 1px;
 }
 
+/* Forced colours (Windows High Contrast) replace backgrounds with the page colour,
+   which left the toggle an empty box: the bars are backgrounds, and it has no visible
+   text. CanvasText is the system's text colour in that mode, chosen by the user, so it
+   is not a hardcoded colour; forced-color-adjust: none lets it through. */
+@media (forced-colors: active) {
+    .nav-toggle-bar {
+        forced-color-adjust: none;
+        background: CanvasText;
+    }
+}
+
 @media (max-width: 40rem) {
     .nav-toggle {
         display: flex;

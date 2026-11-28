@@ -1,3 +1,8 @@
+@using Microsoft.Extensions.Logging
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject ILogger<NavMenu> Logger
+
 <button class="nav-toggle"
         type="button"
         aria-label="Toggle navigation"
@@ -11,16 +16,21 @@
     <span class="nav-toggle-bar"></span>
 </button>
 
-<nav id="primary-nav" class="nav @(_expanded ? "is-open" : "")" aria-label="Primary" @onkeydown="CloseOnEscapeAsync">
+<nav id="primary-nav" class="nav @(_expanded ? "is-open" : "")" aria-label="Primary" @ref="_nav" @onkeydown="CloseOnEscapeAsync">
     @foreach (var item in Items)
     {
-        <a class="nav-link" href="@item.Href" @onclick="CloseNav">@item.Label</a>
+        <a class="nav-link" href="@item.Href" @onclick="Close">@item.Label</a>
     }
 </nav>
 
 @code {
     private bool _expanded;
     private ElementReference _toggle;
+    private ElementReference _nav;
+
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _watcher;
+    private DotNetObjectReference<NavMenu>? _self;
 
     private static readonly NavItem[] Items =
     [
@@ -30,11 +40,47 @@
         new("#contact", "Contact")
     ];
 
+    // wwwroot/js/nav-menu.js closes the menu when focus or a tap moves outside it: left
+    // open, it covered the next thing focused (#94). Choosing a link and Escape are
+    // handled here.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/nav-menu.js");
+            _self = DotNetObjectReference.Create(this);
+            _watcher = await _module.InvokeAsync<IJSObjectReference>("closeWhenLeft", _toggle, _nav, _self);
+        }
+        catch (JSException ex)
+        {
+            // The menu still opens and closes with its toggle, a link or Escape; only
+            // closing when the user moves elsewhere is lost. Not retried: the next page
+            // keeps this layout, and a reload tries again.
+            Logger.LogWarning(ex, "Could not watch for focus leaving the navigation menu.");
+        }
+    }
+
     private void ToggleNav() => _expanded = !_expanded;
 
-    // Anchor navigation does not unmount the layout, so the mobile menu has to
-    // be closed explicitly or it stays open over the target section.
-    private void CloseNav() => _expanded = false;
+    // Choosing a link: anchor navigation does not unmount the layout, so the menu has
+    // to be closed explicitly or it stays open over the target section. Also called
+    // from nav-menu.js, which is why it asks for a render itself.
+    [JSInvokable]
+    public void Close()
+    {
+        if (!_expanded)
+        {
+            return;
+        }
+
+        _expanded = false;
+        StateHasChanged();
+    }
 
     // Escape closes the open menu, the expected way out of a disclosure. Focus goes
     // back to the toggle, since the link it was on is about to be hidden.
@@ -47,6 +93,22 @@
 
         _expanded = false;
         await _toggle.FocusAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_watcher is not null)
+        {
+            await _watcher.InvokeVoidAsync("dispose");
+            await _watcher.DisposeAsync();
+        }
+
+        if (_module is not null)
+        {
+            await _module.DisposeAsync();
+        }
+
+        _self?.Dispose();
     }
 
     private sealed record NavItem(string Href, string Label);
