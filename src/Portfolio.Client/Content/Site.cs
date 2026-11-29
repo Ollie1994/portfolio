@@ -8,7 +8,7 @@ public static class Site
     /// or locally: a canonical link says which copy of a page search engines should
     /// index, and that is the live one.
     ///
-    /// Repeated as static text in index.html (og:url, og:image), sitemap.xml, robots.txt
+    /// Repeated as static text in index.html (og:image), sitemap.xml, robots.txt
     /// and the README's "Live" link. SiteTests checks those four agree with this, so for a
     /// new domain (#35) the failing tests list them. Not checked: the address in
     /// CLAUDE.md, and the preview addresses in the workflows, which keep the Azure name.

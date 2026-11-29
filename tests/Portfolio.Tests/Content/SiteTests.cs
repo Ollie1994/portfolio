@@ -30,15 +30,22 @@ public class SiteTests
         Assert.Equal(Site.Origin, origin.GetLeftPart(UriPartial.Authority));
     }
 
-    [Theory]
-    [InlineData("og:url")]
-    [InlineData("og:image")]
-    public void SocialTags_PointAtTheOrigin(string property)
+    [Fact]
+    public void SocialImage_PointsAtTheOrigin()
     {
-        var url = MetaProperty(property);
+        var url = MetaProperty("og:image");
 
-        Assert.True(url is not null, $"index.html has no {property}.");
+        Assert.True(url is not null, "index.html has no og:image.");
         Assert.StartsWith(Site.Origin + "/", url, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SocialTags_HaveNoPageAddress()
+    {
+        // Every route is served index.html, so og:url named the home page on all of
+        // them, and Facebook treats it as the page shared: a shared project page became
+        // a card for the home page (#121). Without it, scrapers use the address given.
+        Assert.Null(MetaProperty("og:url"));
     }
 
     [Fact]

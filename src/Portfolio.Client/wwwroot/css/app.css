@@ -63,6 +63,10 @@
        1.85:1 in dark. */
     --text-faint: var(--grey-60);
     --border: var(--grey-30);
+    /* A border that stands out a little more: a hovered card's frame, the bar beside
+       a subordinate item. Themed, unlike --grey-60 that these used: in dark mode that
+       drew a near-white frame (about 8:1) and outshone the accents (#121). */
+    --border-strong: var(--grey-60);
 
     --header-height: 4rem;
     --content-max: 68rem;
@@ -70,6 +74,8 @@
     --radius: 4px;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, .08), 0 2px 4px rgba(0, 0, 0, .04);
     --shadow-md: 0 2px 4px rgba(0, 0, 0, .10), 0 8px 16px rgba(0, 0, 0, .06);
+    /* Cast upwards, by something fixed to the bottom of the screen. */
+    --shadow-up: 0 -1px 2px rgba(0, 0, 0, .2);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -87,6 +93,7 @@
         --text-muted: #C8C6C4;
         --text-faint: #484644;
         --border: #3B3A39;
+        --border-strong: var(--grey-130);
         --primary: #2899F5;
         --primary-hover: #4FADF7;
         --primary-active: #6CB8F6;
@@ -137,6 +144,10 @@ body {
     color: var(--text);
     background: var(--bg);
     -webkit-font-smoothing: antialiased;
+    /* A word too long for its line breaks rather than running off the screen, as long
+       Swedish words did at large text sizes (#121). Only then: it never breaks a word
+       that fits. */
+    overflow-wrap: break-word;
 }
 
 h1, h2, h3, h4 {
@@ -187,7 +198,10 @@ code {
     width: 100%;
     max-width: var(--content-max);
     margin-inline: auto;
-    padding-inline: 1.5rem;
+    /* 1.5rem, but no wider than that is at the default text size: the gutter need not
+       grow with the text, and at 200% text on a 320px phone 48px a side left the
+       header too little room for its menu button (#121). */
+    padding-inline: min(1.5rem, 24px);
 }
 
 /* The four Microsoft squares, used as a brand mark and section marker. */
@@ -270,7 +284,12 @@ code {
     border-radius: 999px;
     font-size: .875rem;
     color: var(--text-muted);
-    white-space: nowrap;
+    /* Wraps rather than running off a narrow screen at large text sizes (#121); at
+       ordinary sizes each pill fits on one line, and the list wraps between pills.
+       max-width keeps a pill inside its list, and anywhere lets a single word that is
+       still too long break. */
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 
 .tech-pill::before {
@@ -366,7 +385,7 @@ main:has(> .section-alt:last-child) + .site-footer {
     background: var(--ms-yellow);
     color: var(--grey-190);
     bottom: 0;
-    box-shadow: 0 -1px 2px rgba(0, 0, 0, .2);
+    box-shadow: var(--shadow-up);
     display: none;
     left: 0;
     /* Right padding clears the dismiss button, which is absolutely positioned, so

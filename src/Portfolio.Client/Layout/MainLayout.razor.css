@@ -31,6 +31,8 @@
     gap: 1rem;
 }
 
+/* The name may wrap between its words: kept on one line (nowrap), it pushed the menu
+   button off a phone screen at large text sizes (#121). At ordinary sizes it fits. */
 .brand {
     display: inline-flex;
     align-items: center;
@@ -44,10 +46,6 @@
 .brand:hover {
     color: var(--text);
     text-decoration: none;
-}
-
-.brand-name {
-    white-space: nowrap;
 }
 
 .site-main {

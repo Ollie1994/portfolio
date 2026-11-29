@@ -18,7 +18,7 @@
 
 /* Hovering anywhere on the card hovers the title link, whose ::after covers it. */
 .card-has-link:hover {
-    border-color: var(--grey-60);
+    border-color: var(--border-strong);
     border-top-color: var(--accent);
     box-shadow: var(--shadow-md);
     transform: translateY(-2px);

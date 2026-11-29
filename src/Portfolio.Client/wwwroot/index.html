@@ -21,6 +21,11 @@
         The image is rendered from tools/og-image. Platforms cache it by URL, so bump
         ?v= on og:image whenever it changes, or old shares keep the old card.
 
+        No og:url, on purpose (#121): every route is served this file, so it named the
+        home page on all of them, and Facebook takes og:url as the page being shared: a
+        shared project page became a card for the home page. Without it, scrapers use
+        the address they were given.
+
         twitter:card is the one Twitter tag without an og: equivalent. Its title,
         description and image fall back to the og: tags, so they are not repeated.
     -->
@@ -28,7 +33,6 @@
     <meta property="og:site_name" content="Oliwer Karlsson" />
     <meta property="og:title" content="Oliwer Karlsson — Fullstack Developer" />
     <meta property="og:description" content="Each project written up with the reasoning behind it — what I built and why it's built that way. C#, JavaScript, Java and TypeScript." />
-    <meta property="og:url" content="https://ambitious-coast-0312a8e0f.7.azurestaticapps.net/" />
     <meta property="og:image" content="https://ambitious-coast-0312a8e0f.7.azurestaticapps.net/img/og-image.png?v=2" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
