@@ -210,7 +210,9 @@ public static class ContactValidator
     /// <item>Mongolian's own, after a Mongolian letter, where they pick its form.</item>
     /// </list>
     /// What is left to hide data in: under two bits per visible character, or a byte
-    /// per Han character.
+    /// per Han character. The cost: Unicode's few other standard sequences with U+FE00
+    /// to U+FE02 (a math symbol with serifs, the slashed zero, Myanmar letters and some
+    /// historic scripts) are refused, a rarity in a name or a message.
     /// </summary>
     private static bool HasMisplacedVariationSelector(string text)
     {
@@ -247,10 +249,11 @@ public static class ContactValidator
     }
 
     /// <summary>The Han ideographs: the main block, extension A, the compatibility
-    /// ideographs, and the supplementary planes' extensions B to I.</summary>
+    /// ideographs, and all of planes 2 and 3, which Unicode sets aside for ideographs:
+    /// extensions B to J today (J is Unicode 17), and any added there later.</summary>
     private static bool IsHan(Rune r) =>
         r.Value is (>= 0x3400 and <= 0x4DBF) or (>= 0x4E00 and <= 0x9FFF) or (>= 0xF900 and <= 0xFAFF)
-            or (>= 0x20000 and <= 0x323AF);
+            or (>= 0x20000 and <= 0x3FFFF);
 
     private static bool IsMongolianLetter(Rune r) =>
         r.Value is (>= 0x1820 and <= 0x1878) or (>= 0x1880 and <= 0x18AA);
@@ -426,9 +429,11 @@ public static class ContactValidator
     /// be neater, but under InvariantGlobalization, as the browser runs, Normalize
     /// returns the text unchanged, so the two sides would disagree.
     ///
-    /// The dot above only on the letters it makes (#119): ċ ė ġ ż İ. On i and j it shows
+    /// The dot above only on the letters it makes (#119): ċ ė ġ ż. On i and j it shows
     /// nothing, since a dot above them replaces their own, so mi, a dot, crosoft.com
-    /// reads as Microsoft's: the dotless ı lookalike, the other way round.
+    /// reads as Microsoft's: the dotless ı lookalike, the other way round. Not on I
+    /// either, nor the ready-made İ: a domain is lowercased when used (IDNA), and both
+    /// become that same i with a dot (measured: all three give xn--microsoft-6jf.com).
     /// </summary>
     private static bool HasNonLatinDomain(string email)
     {
@@ -454,20 +459,23 @@ public static class ContactValidator
     }
 
     private static bool TakesDotAbove(Rune letter) =>
-        letter.Value is 'c' or 'C' or 'e' or 'E' or 'g' or 'G' or 'z' or 'Z' or 'I';
+        letter.Value is 'c' or 'C' or 'e' or 'E' or 'g' or 'G' or 'z' or 'Z';
 
     /// <summary>
     /// The non-ASCII letters a domain may use: every letter of Latin-1; Latin
     /// Extended-A except those that pass for an ASCII letter or appear in no domain
-    /// (dotless ı, kra ĸ, Ŀ and ŀ, ŉ, the Ĳ and ĳ ligature, long s ſ); Romanian ș and ț;
-    /// Welsh ẁ, ẃ and ẅ; capital ẞ; and the Vietnamese letters U+1EA0 to U+1EF9. Not the
-    /// rest of Latin Extended-B and Additional, which hold lookalikes such as the click
-    /// letter ǀ (a pipe, or an l). The cost: Turkish domains spelled with ı.
+    /// (dotless ı, kra ĸ, Ŀ and ŀ, ŉ, the Ĳ and ĳ ligature, long s ſ), and İ, which
+    /// lowercases to i with a dot that shows nothing (see <see cref="HasNonLatinDomain"/>);
+    /// Romanian ș and ț; Welsh ẁ, ẃ and ẅ; capital ẞ; and the Vietnamese letters U+1EA0
+    /// to U+1EF9. Not the rest of Latin Extended-B and Additional, which hold lookalikes
+    /// such as the click letter ǀ (a pipe, or an l). The cost: Turkish domains spelled
+    /// with ı or İ. Every letter here was mapped as a domain is when used (IDNA), and
+    /// İ was the only one that became something outside this list.
     /// </summary>
     private static bool IsDomainLetter(Rune r) => r.Value switch
     {
         >= 0x00C0 and <= 0x00FF => r.Value is not (0x00D7 or 0x00F7),
-        >= 0x0100 and <= 0x017F => r.Value is not (0x0131 or 0x0132 or 0x0133 or 0x0138 or 0x013F or 0x0140 or 0x0149 or 0x017F),
+        >= 0x0100 and <= 0x017F => r.Value is not (0x0130 or 0x0131 or 0x0132 or 0x0133 or 0x0138 or 0x013F or 0x0140 or 0x0149 or 0x017F),
         >= 0x0218 and <= 0x021B => true,
         (>= 0x1E80 and <= 0x1E85) or 0x1E9E or (>= 0x1EA0 and <= 0x1EF9) => true,
         _ => false,

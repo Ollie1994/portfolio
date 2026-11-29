@@ -104,16 +104,16 @@ so the endpoint treats every request as hostile input:
   breaks are allowed in a message), and so are direction overrides, which can make a link or a
   name read differently, hidden "tag" text other than the England, Scotland and Wales flag emoji,
   and variation selectors anywhere but straight after a character they apply to (emoji or text
-  style after any character, the ideographic ones after a Chinese or Japanese character,
+  style after any visible character, the ideographic ones after a Chinese or Japanese character,
   Mongolian's after a Mongolian letter), since each can carry a hidden byte. A name may hold
   whitespace, the joiners some scripts and emoji need, and those variation selectors, but no other
   invisible character, and at most four accents on one letter. An email address may hold no
   invisible character at all, and the part after the @ only ASCII and the accented Latin letters
   European and Vietnamese domains use, so a lookalike domain, such as one with a Cyrillic "о", a
-  dotless "ı", or a dot above an "i" (where it shows nothing) in it, is refused. Emoji, including
-  ones newer than the runtime, accented letters and Swedish domains still pass; the three tag
-  flags do not in a name. Characters are checked whole, so those beyond the basic range, which
-  arrive as two halves, are checked too.
+  dotless "ı", or a dot above an "i" or a capital "I" (where it shows nothing once the domain is
+  lowercased) in it, is refused. Emoji, including ones newer than the runtime, accented letters
+  and Swedish domains still pass; the three tag flags do not in a name. Characters are checked
+  whole, so those beyond the basic range, which arrive as two halves, are checked too.
 - **A honeypot field** catches naive bots; their submissions report success, because telling a
   bot it was detected only helps it adapt.
 

@@ -696,6 +696,7 @@ public class ContactValidatorTests
     [InlineData("H\uFE01ello there, a normal message")]
     [InlineData("Hello\u180B there, a normal message")] // Mongolian's, after a Latin letter
     [InlineData("\uFE0FHello there, a normal message")] // nothing before it
+    [InlineData("Hello there 0\uFE00, a slashed zero")] // a standard sequence, refused as a known cost
     [InlineData("Hello e\u0301\uFE0F there, a normal message")] // after a mark
     public void Validate_VariationSelectorWhereItDoesNotApply_IsRejectedInAMessage(string message)
     {
@@ -723,6 +724,7 @@ public class ContactValidatorTests
     [InlineData("Ada \u2764\uFE0E")] // text style
     [InlineData("\u845B\uFE00 Taro")]
     [InlineData("\u845B\uDB40\uDDEF Taro")] // the last ideographic selector, U+E01EF
+    [InlineData("\uD888\uDFB0\uDB40\uDD00 Taro")] // after U+323B0, CJK extension J (Unicode 17)
     [InlineData("\u182A\u1820\u1832\u180F\u1820\u1828")] // Mongolian's fourth, U+180F
     [InlineData("\u1820\u180B\u1828")] // after the first Mongolian letter, U+1820
     public void Validate_VariationSelectorsWhereTheyApply_AreValidInAName(string name)
@@ -743,6 +745,8 @@ public class ContactValidatorTests
     [Theory]
     [InlineData("hr@mi\u0307crosoft.com")]
     [InlineData("hr@j\u0307ob.com")]
+    [InlineData("hr@mI\u0307crosoft.com")] // a domain is lowercased when used, to i with a dot
+    [InlineData("hr@m\u0130crosoft.com")] // the ready-made capital, the same
     [InlineData("ada@b\u0307ank.com")]
     [InlineData("ada@\u00E9\u0307.fr")] // on a letter with an accent already
     [InlineData("ada@e\u0301\u0307.fr")] // as a second accent
@@ -767,7 +771,6 @@ public class ContactValidatorTests
     [Theory]
     [InlineData("ada@z\u0307abka.pl")]
     [InlineData("ada@c\u0307e\u0307g\u0307.mt")]
-    [InlineData("ada@I\u0307stanbul.com")]
     [InlineData("ada@ka\u0328t.pl")] // ogonek
     [InlineData("ada@\u0218\u021B.ro")] // the ends of each range
     [InlineData("ada@\u1E80\u1E85.cymru")]
