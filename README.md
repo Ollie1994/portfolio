@@ -96,21 +96,24 @@ so the endpoint treats every request as hostile input:
   of bug regardless of how delivery is implemented. That means every kind, not only CR and LF:
   the Unicode line separators and next-line character too, which some mail software also breaks
   lines at.
-- **Invisible characters can't stand in for content or disguise it.** A field with nothing a reader
-  can see counts as blank: only whitespace, control or zero-width characters, the characters
-  Unicode marks to be ignored on screen, or accents with no letter under them. The message's
-  minimum counts characters as a reader sees them, so a letter with its accents is one, an emoji
-  is one, and nothing invisible counts. Control characters are rejected (tabs and line breaks are
-  allowed in a message), and so are direction overrides, which can make a link or a name read
-  differently, hidden "tag" text other than the England, Scotland and Wales flag emoji, and runs
-  of variation selectors, which can carry hidden bytes after an emoji. A name may hold
-  whitespace, the joiners some scripts and emoji need, and single variation selectors, but no
-  other invisible character, and at most four accents on one letter. An email address may hold
-  no invisible character at all, and the part after the @ only ASCII and the accented Latin
-  letters European and Vietnamese domains use, so a lookalike domain, such as one with a Cyrillic
-  "о" or a dotless "ı" in it, is refused. Emoji, including ones newer than the runtime, accented
-  letters and Swedish domains still pass; the three tag flags do not in a name. Characters are
-  checked whole, so those beyond the basic range, which arrive as two halves, are checked too.
+- **Invisible characters can't stand in for content or disguise it.** A field with nothing a
+  reader can see counts as blank: only whitespace, control or zero-width characters, the
+  characters Unicode marks to be ignored on screen, or accents with no letter under them. The
+  message's minimum counts characters as a reader sees them, so a letter with its accents is one,
+  an emoji is one, and nothing invisible counts. Control characters are rejected (tabs and line
+  breaks are allowed in a message), and so are direction overrides, which can make a link or a
+  name read differently, hidden "tag" text other than the England, Scotland and Wales flag emoji,
+  and variation selectors anywhere but straight after a character they apply to (emoji or text
+  style after any visible character, the ideographic ones after a Chinese or Japanese character,
+  Mongolian's after a Mongolian letter), since each can carry a hidden byte. A name may hold
+  whitespace, the joiners some scripts and emoji need, and those variation selectors, but no other
+  invisible character, and at most four accents on one letter. An email address may hold no
+  invisible character at all, and the part after the @ only ASCII and the accented Latin letters
+  European and Vietnamese domains use, so a lookalike domain, such as one with a Cyrillic "о", a
+  dotless "ı", or a dot above an "i" or a capital "I" (where it shows nothing once the domain is
+  lowercased) in it, is refused. Emoji, including ones newer than the runtime, accented letters
+  and Swedish domains still pass; the three tag flags do not in a name. Characters are checked
+  whole, so those beyond the basic range, which arrive as two halves, are checked too.
 - **A honeypot field** catches naive bots; their submissions report success, because telling a
   bot it was detected only helps it adapt.
 
