@@ -45,7 +45,10 @@
     border-radius: var(--radius);
 }
 
+/* A column flex item centred rather than stretched, so never narrower than its
+   longest word: at large text sizes "Cybersecurity" passed the card's border (#121). */
 .cert-name {
+    overflow-wrap: anywhere;
     font-weight: 600;
     font-size: .9375rem;
     line-height: 1.35;

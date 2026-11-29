@@ -77,8 +77,9 @@
 
     /* Off-canvas panel below the header rather than a cramped inline row. Positioned
        against .site-header, so 100% is below the four-colour rule, which the panel
-       used to cover. The side padding plus the links' own puts their text on the
-       page's 1.5rem gutter, in line with the logo. */
+       used to cover. The side padding plus the links' own .5rem puts their text on
+       the page's gutter, in line with the logo: min(1.5rem, 24px), as .container's
+       (#121), or at large text sizes the links sat 48px in and the logo 24px. */
     .nav {
         position: absolute;
         top: 100%;
@@ -87,7 +88,7 @@
         flex-direction: column;
         align-items: stretch;
         gap: 0;
-        padding: .5rem 1rem 1rem;
+        padding: .5rem calc(min(1.5rem, 24px) - .5rem) 1rem;
         background: var(--surface);
         box-shadow: var(--shadow-md);
         display: none;

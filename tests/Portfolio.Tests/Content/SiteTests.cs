@@ -45,7 +45,11 @@ public class SiteTests
         // Every route is served index.html, so og:url named the home page on all of
         // them, and Facebook treats it as the page shared: a shared project page became
         // a card for the home page (#121). Without it, scrapers use the address given.
-        Assert.Null(MetaProperty("og:url"));
+        // Searched as text, not as one spelling of the tag, so swapped attributes, other
+        // quotes or name= instead of property= cannot bring it back past this test.
+        var markup = Regex.Replace(Published("index.html"), "<!--.*?-->", string.Empty, RegexOptions.Singleline);
+
+        Assert.DoesNotContain("og:url", markup, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

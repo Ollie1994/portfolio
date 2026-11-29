@@ -79,6 +79,10 @@
     gap: .75rem;
     margin-top: 2.5rem;
     font-size: clamp(1.25rem, 2.5vw, 1.5rem);
+    /* As a flex container its text is never narrower than its longest word, so a long
+       one ran off a phone at large text sizes; anywhere breaks a word only when it does
+       not fit (#121, as the home page's section headings). */
+    overflow-wrap: anywhere;
 }
 
 .project-body ::deep h2::before {
