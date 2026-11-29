@@ -42,16 +42,16 @@ Functions extensions, so VS Code offers them when the folder is opened.
 - [x] **Azure Functions project (C#, isolated worker)** — the `/api` backend — `src/Portfolio.Api` (net8.0, one HTTP-triggered `ContactFunction`)
 - [x] **Shared class library project** — data models shared between Blazor client and Functions API — `src/Portfolio.Shared`
 - [x] **`staticwebapp.config.json`** — page routes, 404 handling, security headers + `"apiRuntime": "dotnet-isolated:8.0"`; must live in the Blazor client's `wwwroot/` folder (see reminders below), **not** at the repo root — verified present in `dotnet publish` output
-- [x] **`global.json`** at the repo root — pins the SDK to 8.x so a newer SDK installed later can't silently drift the build off .NET 8 — `8.0.100` + `rollForward: latestMinor` (floor, **not** an exact pin: Azure's Oryx build server ships 8.0.420, so pinning an exact local patch version fails CI)
+- [x] **`global.json`** at the repo root — pins the SDK to 8.x so a newer SDK installed later can't silently drift the build off .NET 8 — `8.0.100` + `rollForward: latestMinor` (floor, **not** an exact pin: Azure's Oryx build server shipped 8.0.420 at the time, 8.0.425 by November 2026, so pinning an exact local patch version fails CI)
 - [x] **Azure Static Web Apps resource** — hosting resource in the Azure Portal (Free SKU), connected to the GitHub repo — East US 2, live at [ambitious-coast-0312a8e0f.7.azurestaticapps.net](https://ambitious-coast-0312a8e0f.7.azurestaticapps.net)
 - [x] **GitHub Actions workflow file** — auto-generated on SWA creation; lives in `.github/workflows/` — `azure-static-web-apps-ambitious-coast-0312a8e0f.yml`, deploy verified green
 
 ## 5. For building well with Claude Code
 
-- [x] **`CLAUDE.md`** at the repo root — encodes the stack, the .NET 8 / `dotnet-isolated:8.0` hard constraint, solution structure, HTTP-only functions rule, coding conventions, and the exact build/run/test commands
+- [x] **`CLAUDE.md`** at the repo root, kept local and untracked since #10, so not in this repository — encodes the stack, the .NET 8 / `dotnet-isolated:8.0` hard constraint, solution structure, HTTP-only functions rule, coding conventions, and the exact build/run/test commands
 - [x] **Green baseline** — solution skeleton building successfully and committed once before heavy AI work — commit `cbf6684`, build clean (0 warnings, 0 errors), 1/1 test passing
 - [x] **Test project (xUnit)** — gives Claude a way to verify logic (also a good CV signal) — `tests/Portfolio.Tests`
-- [x] **Small, frequent git commits** — easy review/rollback of AI changes — every change goes through a reviewed pull request, squash-merged
+- [x] **Small, frequent git commits** — easy review/rollback of AI changes — every change goes through a pull request that CI must pass, reviewed in the session before it is squash-merged (the branch ruleset requires zero approving reviews, and the repository admin role can bypass it)
 
 ## 6. Optional (CV-relevant)
 
@@ -71,7 +71,7 @@ Functions extensions, so VS Code offers them when the folder is opened.
 ### Deployment gotchas actually hit (first deploy took 3 attempts)
 
 1. **Don't pin `global.json` to an exact patch version.** `dotnet new globaljson --sdk-version`
-   writes whatever is installed locally (`8.0.423`). Azure's Oryx build server ships `8.0.420`,
+   writes whatever is installed locally (`8.0.423`). Azure's Oryx build server shipped `8.0.420`,
    and `rollForward` only rolls *up*, so the build fails with "A compatible .NET SDK was not
    found". Use a floor (`8.0.100`) instead. It must be a real SDK version: they start at `.100`,
    and `8.0.0` builds locally but fails `setup-dotnet` when it reads `global.json`.
@@ -86,8 +86,8 @@ Functions extensions, so VS Code offers them when the folder is opened.
    yet enabled on the Static Web App — the worker threw on startup and Azure reported only a
    generic "Failed to deploy the Azure Functions". Application Insights has since been enabled,
    so the setting now exists, but the worker-level wiring stays out: the Functions host's own
-   integration already forwards the API's logs (see CLAUDE.md; whether request telemetry gets
-   through is #59). Strip it for a managed-functions API.
+   integration already forwards the API's logs to Application Insights (whether request
+   telemetry gets through is #59). Strip it for a managed-functions API.
 
 ### Free-tier limits to stay under ($0)
 

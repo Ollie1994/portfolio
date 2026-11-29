@@ -13,7 +13,9 @@
          ICU code compiled into dotnet.native.wasm (870 to 429 KB). First load measured
          2,149 to 1,532 KB with a Swedish browser, 2,073 to 1,468 KB with an English one.
          Nothing here formats dates or numbers by culture, and the validation is
-         ordinal. Set this to false before adding anything that does - see CLAUDE.md. -->
+         ordinal. Set this to false before adding anything that does, and pay the bytes
+         back. Portfolio.Shared must stay culture-independent either way: the API runs it
+         with culture data, and CI runs the tests both with and without it. -->
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 

@@ -7,7 +7,8 @@ public sealed record ValidationError(string Field, string Message);
 
 /// <summary>
 /// The result of validating input. Expected failures are return values rather
-/// than exceptions — see the error handling rules in CLAUDE.md. This is the one
+/// than exceptions: invalid input is normal control flow, which the caller maps to a
+/// 400, and exceptions are kept for what is genuinely unexpected. This is the one
 /// shape used across the solution; don't introduce a second one.
 /// </summary>
 public sealed record ValidationResult

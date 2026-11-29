@@ -79,7 +79,11 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      pull-requests: write # the action comments the preview URL on the pull request
+      # The action comments the preview URL on the pull request. Granted on pushes to main
+      # too, where there is none: a job's permissions cannot depend on the event, and a
+      # second job for main would duplicate the deploy. The deployment token the same
+      # action is given is the stronger credential anyway (#123).
+      pull-requests: write
     steps:
       # A run that starts after its pull request closed - re-run later, or started
       # late - would create a preview that no event is left to remove. Closing while
@@ -145,7 +149,7 @@ jobs:
       #     It cannot tell this deploy's API from the last one, which would answer the
       #     same. NEVER a valid message: that is a real submission
       # /projects/vam and the three field names are copies: change them here if Väm's
-      # route or the contact form's fields change (listed in CLAUDE.md).
+      # route or the contact form's fields change.
       # Retried, since a new deploy and a cold API can take a moment to answer.
       - name: Check the deployed site
         if: steps.builddeploy.outcome == 'success'

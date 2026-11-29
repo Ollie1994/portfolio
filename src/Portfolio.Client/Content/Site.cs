@@ -10,8 +10,8 @@ public static class Site
     ///
     /// Repeated as static text in index.html (og:image), sitemap.xml, robots.txt
     /// and the README's "Live" link. SiteTests checks those four agree with this, so for a
-    /// new domain (#35) the failing tests list them. Not checked: the address in
-    /// CLAUDE.md, and the preview addresses in the workflows, which keep the Azure name.
+    /// new domain (#35) the failing tests list them. Not checked: the preview addresses
+    /// in the workflows, which keep the Azure name.
     /// </summary>
     public const string Origin = "https://ambitious-coast-0312a8e0f.7.azurestaticapps.net";
 
