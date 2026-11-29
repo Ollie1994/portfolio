@@ -51,7 +51,7 @@ Functions extensions, so VS Code offers them when the folder is opened.
 - [x] **`CLAUDE.md`** at the repo root, kept local and untracked since #10, so not in this repository — encodes the stack, the .NET 8 / `dotnet-isolated:8.0` hard constraint, solution structure, HTTP-only functions rule, coding conventions, and the exact build/run/test commands
 - [x] **Green baseline** — solution skeleton building successfully and committed once before heavy AI work — commit `cbf6684`, build clean (0 warnings, 0 errors), 1/1 test passing
 - [x] **Test project (xUnit)** — gives Claude a way to verify logic (also a good CV signal) — `tests/Portfolio.Tests`
-- [x] **Small, frequent git commits** — easy review/rollback of AI changes — every change goes through a pull request that CI must pass, reviewed in the session before it is squash-merged (the branch ruleset requires no GitHub approval)
+- [x] **Small, frequent git commits** — easy review/rollback of AI changes — every change goes through a pull request that CI must pass, reviewed in the session before it is squash-merged (the branch ruleset requires zero approving reviews, and the repository admin role can bypass it)
 
 ## 6. Optional (CV-relevant)
 

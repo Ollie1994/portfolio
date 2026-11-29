@@ -20,8 +20,9 @@ updates:
       # Framework-tied packages: their major version tracks the .NET version,
       # so a major bump silently drags the project off net8.0. Moving to .NET 10
       # is a deliberate migration (#28), blocked while Azure rejects .NET 10 API
-      # deploys - never an automatic PR. RuntimeVersionTests fails until every copy of
-      # the version, these packages included, has moved together.
+      # deploys - never an automatic PR. RuntimeVersionTests checks the Microsoft.AspNetCore.*
+      # majors against the target framework; the other three patterns are ignored as a
+      # precaution and not checked, since such packages are not always tied to it.
       - dependency-name: "Microsoft.AspNetCore.*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.Extensions.*"

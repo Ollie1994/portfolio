@@ -49,11 +49,11 @@ public sealed class ContactService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // Checked before validation (#123). So a filled Website answers "sent" while an
-        // empty request gets field errors, and the response gives the field away; but it is
-        // in the public form anyway, labelled "Leave this empty", so a bot author learns
-        // nothing new. It is a filter for bots that fill every field without looking, not
-        // a secret. This order is what lets the log below say whether the rest was valid:
+        // Checked before validation (#123). So an invalid request answers "sent" with Website
+        // filled and gets field errors without it, and the response gives the field away; but
+        // it is in the public form anyway, labelled "Leave this empty", so a bot author
+        // learns nothing new. It is a filter for bots that fill every field without looking,
+        // not a secret. This order is what lets the log below say whether the rest was valid:
         // checked after validation, an invalid submission would get its 400 first.
         if (!string.IsNullOrWhiteSpace(request.Website))
         {
