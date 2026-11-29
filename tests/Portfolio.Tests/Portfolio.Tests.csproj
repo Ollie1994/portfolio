@@ -33,6 +33,7 @@
     <!-- RuntimeVersionTests checks every copy of the .NET version against the API's. -->
     <None Include="..\..\swa-cli.config.json" Link="swa-cli.config.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\global.json" Link="global.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\Directory.Packages.props" Link="Directory.Packages.props" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\.github\workflows\*.yml" Link="workflows\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

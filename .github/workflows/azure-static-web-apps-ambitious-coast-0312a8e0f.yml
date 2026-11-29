@@ -72,8 +72,10 @@ jobs:
         !github.event.pull_request.head.repo.fork))
     runs-on: ubuntu-latest
     name: Build and Deploy Job
-    # The longest of 59 recent runs took 173 seconds. Room for the site check's retries:
-    # twelve rounds of requests that may each wait 30 seconds (#122).
+    # The longest of 59 recent runs took 173 seconds (#122). Room for the site check, which
+    # starts no new attempt after 15 minutes but may finish one taking 4 (8 requests of up
+    # to 30 seconds), and a slow deploy before it, with the check's own summary still
+    # printed rather than cut off.
     timeout-minutes: 30
     permissions:
       contents: read
@@ -237,12 +239,20 @@ jobs:
             fi
           }
 
+          # No new attempt after 15 minutes (#127 review): a round makes up to 8 requests of
+          # up to 30 seconds each, so twelve slow rounds could outlast the job's timeout, which
+          # would cut the log off before the summary below says what was wrong.
+          deadline=$((SECONDS + 900))
           for attempt in $(seq 1 "$attempts"); do
             if result=$(check); then
               echo "$SITE answers as it should."
               exit 0
             fi
             echo "Attempt $attempt: $result"
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::$SITE failed its checks for 15 minutes, after $attempt attempts. Last: $result"
+              exit 1
+            fi
             # Not after the last: it would only hold the concurrency group, and with it a
             # queued preview close, for nothing.
             if [ "$attempt" -lt "$attempts" ]; then

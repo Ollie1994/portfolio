@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.Versioning;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Portfolio.Api.Functions;
 using Portfolio.Client.Services;
 using Portfolio.Shared.Contact;
@@ -13,7 +14,9 @@ namespace Portfolio.Tests.Build;
 /// migration (#28) changes them in one pull request. Azure deploys the API on apiRuntime, and a
 /// mismatch with the API's target framework fails the deploy with only "Failed to deploy the
 /// Azure Functions": the message Azure already gives for .NET 10 itself (#42), so a missed edit
-/// would be blamed on Azure (#122). Every copy is checked against the API's target framework.
+/// would be blamed on Azure (#122). Each copy the build, the deployment or the tooling reads is
+/// checked against the API's target framework. Not the ".NET 8" pills and text, which are page
+/// content.
 /// </summary>
 public class RuntimeVersionTests
 {
@@ -68,6 +71,22 @@ public class RuntimeVersionTests
 
         // A floor such as 8.0.100: a real SDK version, which setup-dotnet requires.
         Assert.Matches($@"^{Regex.Escape(ApiVersion())}\.[1-9]\d{{2}}$", sdk);
+    }
+
+    [Fact]
+    public void FrameworkTiedPackages_AreOnTheApisMajorVersion()
+    {
+        // The Microsoft.AspNetCore.* packages ship with the framework: 8.0.x for net8.0. They
+        // move with the target framework in the migration, never on their own (#127 review).
+        var major = ApiVersion().Split('.')[0];
+        var packages = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Directory.Packages.props"))
+            .Descendants("PackageVersion")
+            .Where(p => ((string?)p.Attribute("Include"))?.StartsWith("Microsoft.AspNetCore.", StringComparison.Ordinal) == true)
+            .Select(p => (Name: (string?)p.Attribute("Include"), Version: (string?)p.Attribute("Version")))
+            .ToList();
+
+        Assert.NotEmpty(packages);
+        Assert.All(packages, package => Assert.StartsWith(major + ".", package.Version, StringComparison.Ordinal));
     }
 
     [Fact]

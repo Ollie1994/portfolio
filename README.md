@@ -200,11 +200,13 @@ requires. The repository's admin role may bypass it, and the branch need not be 
 `main` first. CI runs build, tests, a check that the site's JavaScript parses, a formatting check
 and a vulnerable-package scan. The tests run twice: with culture data, as the API runs, and without
 it, as the browser runs the client, since the validation code shared by both must give the same
-answer either way. Tests also check that every place naming the .NET version agrees with the API's:
-the hosting config, the local tooling config, `global.json` and the workflows. Every job has a
-timeout, so a hung run can't hold up deploys for hours. Every pull request into `main` gets its own
-preview environment, up to the free tier's three at a time, except Dependabot's and those from
-forks: runs for them can't use the deployment token, to deploy a preview or to remove one.
+answer either way. Tests also check that each copy of the .NET version the build, the hosting and
+the tooling read agrees with the API's: the hosting config, the local tooling config, `global.json`,
+the workflows and the framework's own packages; the ".NET 8" text on the pages is not checked. Every
+job has a timeout, so a hung run can't hold up deploys for hours. Every pull request into `main`
+gets its own preview environment, up to the free tier's three at a time, except Dependabot's and
+those from forks: runs for them can't use the deployment token, to deploy a preview or to remove
+one.
 
 **A known vulnerability in a package the site's projects reference directly fails the build**,
 everywhere: CI, the deploy and local builds. The restore step checks each of those packages against
@@ -227,8 +229,8 @@ After every deploy, to production or to a preview, the deploy workflow checks th
 deployed rather than trusting the deploy step's success. It checks that a page and a deep link serve
 the app with a `Content-Security-Policy` header (the site's security headers all come from
 `staticwebapp.config.json`, so one shows the file took effect), that the content is from this
-deploy, that an unknown address answers 404, that every script the page loads is served, and that
-the API rejects an invalid message with the expected field errors and its own `nosniff` and
+deploy, that an unknown address answers 404, that the site's own scripts (`wwwroot/js`) are served,
+and that the API rejects an invalid message with the expected field errors and its own `nosniff` and
 `no-store` headers. It never sends a valid message, since that would be logged as a real submission.
 
 ## Security headers

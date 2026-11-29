@@ -48,17 +48,25 @@ jobs:
       # Nothing else builds or tests the JavaScript in wwwroot/js, and a broken file fails
       # quietly: NavigationFocus catches the error and only logs it, so focus after
       # navigation stops working with nothing to see, and a broken boot.js leaves Blazor
-      # never started. This proves each file at least parses (#122). The modules the app
-      # imports are checked as modules, the rest as scripts.
+      # never started. This proves each file at least parses (#122), and parses as the
+      # browser loads it: a file index.html loads with <script src="js/..."> as a classic
+      # script, and every other one as a module, as the app imports them.
+      #
+      # Not node --check for the scripts: it reads a .js file as CommonJS, which allows a
+      # top-level return that a browser rejects (#127 review). vm.Script parses a classic
+      # script. Modules go through node --check as .mjs, which Node reads as a module
+      # whatever its version (Node 20 reads a .js with export in it as CommonJS).
       - name: Check the JavaScript parses
         run: |
+          scripts=$(grep -oE '<script src="js/[^"]+"' src/Portfolio.Client/wwwroot/index.html | sed -E 's|.*"js/([^"]+)"|\1|')
           for file in src/Portfolio.Client/wwwroot/js/*.js; do
-            echo "Checking $file"
-            if grep -qE '^export ' "$file"; then
+            if printf '%s\n' $scripts | grep -qxF "${file##*/}"; then
+              echo "Checking $file as a script, as index.html loads it"
+              node -e 'const f = process.argv[1]; new (require("node:vm").Script)(require("node:fs").readFileSync(f, "utf8"), { filename: f });' "$file"
+            else
+              echo "Checking $file as a module, as the app imports it"
               cp "$file" "$RUNNER_TEMP/check.mjs"
               node --check "$RUNNER_TEMP/check.mjs"
-            else
-              node --check "$file"
             fi
           done
 
