@@ -39,6 +39,11 @@
     display: flex;
     align-items: center;
     gap: .75rem;
+    /* As a flex container its text is never narrower than its longest word, which the
+       page-wide break-word does not change: "Certificates" ran off a phone screen at
+       large text sizes (#121). anywhere lowers that minimum; it breaks a word only
+       when the word does not fit. */
+    overflow-wrap: anywhere;
 }
 
 /* Each section carries one of the four Microsoft colours, so the palette

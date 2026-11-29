@@ -6,7 +6,9 @@
 
 .footer-inner {
     display: grid;
-    grid-template-columns: 1.5fr 1fr 1fr;
+    /* minmax(0, …): a plain fr column is at least as wide as its widest content, so
+       at large text sizes one long pill widened the whole footer past the screen (#121). */
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
     gap: 2rem;
     padding-block: 2.5rem 1.5rem;
 }
@@ -55,7 +57,7 @@
    three cramped columns on older iPhones. */
 @media (max-width: 47.99rem) {
     .footer-inner {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 1.75rem;
     }
 }

@@ -24,7 +24,7 @@
 .cert-card:hover {
     text-decoration: none;
     color: var(--text);
-    border-color: var(--grey-60);
+    border-color: var(--border-strong);
     border-top-color: var(--accent);
     box-shadow: var(--shadow-md);
     transform: translateY(-2px);
@@ -45,7 +45,10 @@
     border-radius: var(--radius);
 }
 
+/* A column flex item centred rather than stretched, so never narrower than its
+   longest word: at large text sizes "Cybersecurity" passed the card's border (#121). */
 .cert-name {
+    overflow-wrap: anywhere;
     font-weight: 600;
     font-size: .9375rem;
     line-height: 1.35;
@@ -99,8 +102,9 @@
     border: 1px solid var(--border);
     /* Muted marker on the left, where the featured cards carry an accent on top.
        Related, clearly subordinate, and it avoids spending a fifth colour -
-       there are only four accents and three are already taken above. */
-    border-left: 3px solid var(--grey-60);
+       there are only four accents and three are already taken above. Themed: in
+       dark mode --grey-60 was brighter than the accents it should sit below (#121). */
+    border-left: 3px solid var(--border-strong);
     border-radius: var(--radius);
 }
 

@@ -46,10 +46,6 @@
     text-decoration: none;
 }
 
-.brand-name {
-    white-space: nowrap;
-}
-
 .site-main {
     min-height: 60vh;
 }
@@ -63,6 +59,9 @@
     max-width: min(40rem, 100%);
 }
 
+/* .brand-name may wrap between its words, on purpose: kept on one line (white-space:
+   nowrap), it pushed the menu button off a phone screen at large text sizes (#121).
+   At ordinary sizes it fits on one line. */
 @media (max-width: 24rem) {
     .brand-name {
         font-size: .9375rem;
