@@ -47,7 +47,7 @@ public static class ContactValidator
         {
             errors.Add(new ValidationError(nameof(ContactRequest.Name), "Name must be a single line."));
         }
-        else if (name.EnumerateRunes().Any(IsNotAllowedInName) || HasStackedMarks(name) || HasRepeatedVariationSelectors(name))
+        else if (name.EnumerateRunes().Any(IsNotAllowedInName) || HasStackedMarks(name) || HasMisplacedVariationSelector(name))
         {
             errors.Add(new ValidationError(nameof(ContactRequest.Name), "Name contains a character that isn't allowed."));
         }
@@ -104,7 +104,7 @@ public static class ContactValidator
                 $"Message must be {ContactLimits.MessageMaxLength} characters or fewer."));
         }
         else if (message.Any(c => (char.IsControl(c) && c is not ('\r' or '\n' or '\t')) || IsDirectionControl(c))
-            || HasTagsOutsideFlags(message) || HasRepeatedVariationSelectors(message))
+            || HasTagsOutsideFlags(message) || HasMisplacedVariationSelector(message))
         {
             errors.Add(new ValidationError(nameof(ContactRequest.Message), "The message contains a character that isn't allowed."));
         }
@@ -196,26 +196,64 @@ public static class ContactValidator
         r.Value is (>= 0xFE00 and <= 0xFE0F) or (>= 0xE0100 and <= 0xE01EF) or (>= 0x180B and <= 0x180D) or 0x180F;
 
     /// <summary>
-    /// A variation selector straight after another. Real text uses one at a time, after
-    /// the character it applies to; a run of them after one emoji shows as that emoji
-    /// alone while carrying a byte each, a known way to hide data in text.
+    /// A variation selector anywhere but straight after a character it applies to.
+    /// There are 260 of them, so each can carry a byte, and on its own one shows
+    /// nothing: a known way to hide data in text that reads as ordinary. Rejecting only
+    /// two in a row (#114) left them spaced out by joiners or zero-width spaces, or one
+    /// after every letter (#119). So each must follow a visible character, and be the
+    /// kind used with it:
+    /// <list type="bullet">
+    /// <item>U+FE0E and U+FE0F, text or emoji style, after any visible character: ❤ drawn
+    /// as text or as an emoji, or the digit of a keycap emoji.</item>
+    /// <item>The ideographic ones, U+FE00 to U+FE0D and U+E0100 to U+E01EF, after a Han
+    /// character, where they pick a variant of it (Japanese names use them).</item>
+    /// <item>Mongolian's own, after a Mongolian letter, where they pick its form.</item>
+    /// </list>
+    /// What is left to hide data in: under two bits per visible character, or a byte
+    /// per Han character.
     /// </summary>
-    private static bool HasRepeatedVariationSelectors(string text)
+    private static bool HasMisplacedVariationSelector(string text)
     {
-        var previousWasSelector = false;
+        Rune? previous = null;
         foreach (var rune in text.EnumerateRunes())
         {
-            var isSelector = IsVariationSelector(rune);
-            if (isSelector && previousWasSelector)
+            if (IsVariationSelector(rune) && !(previous is { } character && SelectorFits(rune, character)))
             {
                 return true;
             }
 
-            previousWasSelector = isSelector;
+            previous = rune;
         }
 
         return false;
     }
+
+    /// <summary>Whether the selector applies to the character before it. Never to
+    /// something invisible, which includes another selector and a joiner, or to a
+    /// mark.</summary>
+    private static bool SelectorFits(Rune selector, Rune character)
+    {
+        if (IsInvisible(character) || IsMark(character))
+        {
+            return false;
+        }
+
+        return selector.Value switch
+        {
+            0xFE0E or 0xFE0F => true,
+            (>= 0xFE00 and <= 0xFE0D) or (>= 0xE0100 and <= 0xE01EF) => IsHan(character),
+            _ => IsMongolianLetter(character),
+        };
+    }
+
+    /// <summary>The Han ideographs: the main block, extension A, the compatibility
+    /// ideographs, and the supplementary planes' extensions B to I.</summary>
+    private static bool IsHan(Rune r) =>
+        r.Value is (>= 0x3400 and <= 0x4DBF) or (>= 0x4E00 and <= 0x9FFF) or (>= 0xF900 and <= 0xFAFF)
+            or (>= 0x20000 and <= 0x323AF);
+
+    private static bool IsMongolianLetter(Rune r) =>
+        r.Value is (>= 0x1820 and <= 0x1878) or (>= 0x1880 and <= 0x18AA);
 
     /// <summary>
     /// In a name: control characters, the blank Braille pattern, and every format or
@@ -387,21 +425,26 @@ public static class ContactValidator
     /// from the list in <see cref="IsDomainAccent"/>. Normalising the text first would
     /// be neater, but under InvariantGlobalization, as the browser runs, Normalize
     /// returns the text unchanged, so the two sides would disagree.
+    ///
+    /// The dot above only on the letters it makes (#119): ċ ė ġ ż İ. On i and j it shows
+    /// nothing, since a dot above them replaces their own, so mi, a dot, crosoft.com
+    /// reads as Microsoft's: the dotless ı lookalike, the other way round.
     /// </summary>
     private static bool HasNonLatinDomain(string email)
     {
         var domain = email[(email.IndexOf('@', StringComparison.Ordinal) + 1)..];
-        var afterLetter = false;
+        Rune? letter = null; // the letter accents would go on; none after a digit or a dot
         var accentsOnLetter = 0;
 
         foreach (var rune in domain.EnumerateRunes())
         {
             if (rune.IsAscii || IsDomainLetter(rune))
             {
-                afterLetter = Rune.IsLetter(rune);
+                letter = Rune.IsLetter(rune) ? rune : null;
                 accentsOnLetter = 0;
             }
-            else if (!afterLetter || !IsDomainAccent(rune) || ++accentsOnLetter > 2)
+            else if (letter is not { } baseLetter || !IsDomainAccent(rune) || ++accentsOnLetter > 2
+                || (rune.Value == 0x0307 && (accentsOnLetter > 1 || !TakesDotAbove(baseLetter))))
             {
                 return true;
             }
@@ -409,6 +452,9 @@ public static class ContactValidator
 
         return false;
     }
+
+    private static bool TakesDotAbove(Rune letter) =>
+        letter.Value is 'c' or 'C' or 'e' or 'E' or 'g' or 'G' or 'z' or 'Z' or 'I';
 
     /// <summary>
     /// The non-ASCII letters a domain may use: every letter of Latin-1; Latin
@@ -430,7 +476,8 @@ public static class ContactValidator
     /// <summary>
     /// The accents those letters are made of, as separate combining marks: grave,
     /// acute, circumflex, tilde, macron, breve, dot above, diaeresis, hook above, ring,
-    /// double acute, caron, horn, dot below, comma below, cedilla and ogonek.
+    /// double acute, caron, horn, dot below, comma below, cedilla and ogonek. The dot
+    /// above has its own rule in <see cref="HasNonLatinDomain"/>.
     /// </summary>
     private static bool IsDomainAccent(Rune r) => r.Value is
         (>= 0x0300 and <= 0x0304) or 0x0306 or 0x0307 or 0x0308 or 0x0309 or 0x030A or 0x030B or 0x030C

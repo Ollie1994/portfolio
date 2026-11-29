@@ -671,6 +671,154 @@ public class ContactValidatorTests
         Assert.True(result.IsValid, string.Join("; ", result.Errors.Select(e => e.Message)));
     }
 
+    // Review of #119: variation selectors spaced out to hide data, the dot above, and
+    // boundaries each a mutation that passed every test.
+
+    private static string Repeat(string text, int count) => string.Concat(Enumerable.Repeat(text, count));
+
+    [Theory]
+    [InlineData("\u200D")] // zero-width joiner
+    [InlineData("\u200B")] // zero-width space
+    [InlineData(" ")]
+    public void Validate_VariationSelectorsSpacedOutInAMessage_AreRejected(string separator)
+    {
+        // The first follows a letter, as a real one would; every later one follows the separator.
+        var message = "Hello there, a normal message" + Repeat("\uFE0F" + separator, 20);
+
+        var result = ContactValidator.Validate(Valid(message: message));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("The message contains a character that isn't allowed.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("H\uDB40\uDD01e\uDB40\uDD02llo there, a normal message")] // ideographic, after Latin letters
+    [InlineData("H\uFE01ello there, a normal message")]
+    [InlineData("Hello\u180B there, a normal message")] // Mongolian's, after a Latin letter
+    [InlineData("\uFE0FHello there, a normal message")] // nothing before it
+    [InlineData("Hello e\u0301\uFE0F there, a normal message")] // after a mark
+    public void Validate_VariationSelectorWhereItDoesNotApply_IsRejectedInAMessage(string message)
+    {
+        var result = ContactValidator.Validate(Valid(message: message));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("The message contains a character that isn't allowed.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("Ada\uFE0F\u200D\uFE0F\u200D\uFE0F\u200D\uFE0F\u200D")]
+    [InlineData("Ada \uFE0F")]
+    [InlineData("\uFE0FAda")]
+    [InlineData("Ada\u180B")]
+    [InlineData("Ad\uDB40\uDD00a")]
+    public void Validate_VariationSelectorWhereItDoesNotApply_IsRejectedInAName(string name)
+    {
+        var result = ContactValidator.Validate(Valid(name: name));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Name contains a character that isn't allowed.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("Ada \u2764\uFE0E")] // text style
+    [InlineData("\u845B\uFE00 Taro")]
+    [InlineData("\u845B\uDB40\uDDEF Taro")] // the last ideographic selector, U+E01EF
+    [InlineData("\u182A\u1820\u1832\u180F\u1820\u1828")] // Mongolian's fourth, U+180F
+    [InlineData("\u1820\u180B\u1828")] // after the first Mongolian letter, U+1820
+    public void Validate_VariationSelectorsWhereTheyApply_AreValidInAName(string name)
+    {
+        var result = ContactValidator.Validate(Valid(name: name));
+
+        Assert.True(result.IsValid, string.Join("; ", result.Errors.Select(e => e.Message)));
+    }
+
+    [Fact]
+    public void Validate_KeycapEmojiInAMessage_IsValid()
+    {
+        var result = ContactValidator.Validate(Valid(message: "Pick option 1\uFE0F\u20E3, or write back here."));
+
+        Assert.True(result.IsValid, string.Join("; ", result.Errors.Select(e => e.Message)));
+    }
+
+    [Theory]
+    [InlineData("hr@mi\u0307crosoft.com")]
+    [InlineData("hr@j\u0307ob.com")]
+    [InlineData("ada@b\u0307ank.com")]
+    [InlineData("ada@\u00E9\u0307.fr")] // on a letter with an accent already
+    [InlineData("ada@e\u0301\u0307.fr")] // as a second accent
+    [InlineData("ada@exa\u0305mple.com")] // overline: not one of the accents
+    [InlineData("ada@e\u00D7ample.com")] // multiplication sign
+    [InlineData("ada@a\u00F7b.com")] // division sign
+    [InlineData("ada@\u013Fondon.com")]
+    [InlineData("ada@co\u0140legi.cat")]
+    [InlineData("ada@\u017Fhop.com")] // long s
+    [InlineData("ada@\u021Cxample.com")] // yogh, just past Romanian's letters
+    [InlineData("ada@\u0217x.com")] // just before them
+    [InlineData("ada@\u1E86eb.com")] // just past Welsh's
+    [InlineData("ada@\u1E7Fx.com")] // just before them
+    public void Validate_EmailDomainWithLetterOrAccentOutsideTheLists_IsRejected(string email)
+    {
+        var result = ContactValidator.Validate(Valid(email: email));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("The part after the @ can only use Latin letters.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("ada@z\u0307abka.pl")]
+    [InlineData("ada@c\u0307e\u0307g\u0307.mt")]
+    [InlineData("ada@I\u0307stanbul.com")]
+    [InlineData("ada@ka\u0328t.pl")] // ogonek
+    [InlineData("ada@\u0218\u021B.ro")] // the ends of each range
+    [InlineData("ada@\u1E80\u1E85.cymru")]
+    [InlineData("ada@\u1EA0\u1EF9.vn")]
+    [InlineData("ada@\u0100\u017E.lv")]
+    public void Validate_EmailDomainsAtTheEdgesOfTheLists_AreValid(string email)
+    {
+        var result = ContactValidator.Validate(Valid(email: email));
+
+        Assert.True(result.IsValid, string.Join("; ", result.Errors.Select(e => e.Message)));
+    }
+
+    [Theory]
+    [InlineData("\uD83C\uDFF3")] // the white flag
+    [InlineData("x")]
+    public void Validate_FlagTagsAfterAnythingButTheBlackFlag_AreRejected(string before)
+    {
+        var message = "Greetings from " + before + Tags("gbeng") + CancelTag + ", I would like to talk.";
+
+        var result = ContactValidator.Validate(Valid(message: message));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("The message contains a character that isn't allowed.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("Hello there \u2069 a closing isolate on its own.")]
+    [InlineData("Hello there \u2068 a first-strong isolate on its own.")]
+    public void Validate_LastDirectionControlsInMessage_AreRejected(string message)
+    {
+        var result = ContactValidator.Validate(Valid(message: message));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("The message contains a character that isn't allowed.", error.Message);
+    }
+
+    [Theory]
+    [InlineData("Ada\u2800")] // blank Braille pattern
+    [InlineData("Ada\u17B4")]
+    [InlineData("Ada\u17B5")]
+    [InlineData("Ada\uDB40\uDE00")] // U+E0200, unassigned but on the ignorable list
+    [InlineData("Ada\uDB43\uDFFF")] // U+E0FFF, its end
+    [InlineData("\u845B\uDB40\uDDF0 Taro")] // U+E01F0, just past the ideographic selectors
+    public void Validate_BlankOrIgnorableCharacterInName_IsRejected(string name)
+    {
+        var result = ContactValidator.Validate(Valid(name: name));
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Name contains a character that isn't allowed.", error.Message);
+    }
+
     // What the rules must keep letting through: real names and real messages.
     [Theory]
     [InlineData("Åsa Öberg-Ärlig", "Hej! Jag skulle vilja prata om en roll.")]
