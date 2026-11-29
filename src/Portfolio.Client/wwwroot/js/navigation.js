@@ -145,12 +145,13 @@ function focusAfterHistoryStep(entry, isNewPage) {
     endInstantScroll();
 }
 
-// The first heading showing below the sticky header; with none showing, the last one
-// above it. Not the heading of the section the top of the screen is in when that heading
-// has scrolled out of view: focus has to be somewhere the user can see, even if links
-// above the first visible heading are then behind it in the Tab order.
+// The first heading showing below the sticky header, in #app (see showTarget); with
+// none showing, the last one above it. Not the heading of the section the top of the
+// screen is in when that heading has scrolled out of view: focus has to be somewhere
+// the user can see, even if links above the first visible heading are then behind it in
+// the Tab order.
 function headingInView() {
-    const headings = [...document.querySelectorAll('main h1, main h2, main h3')];
+    const headings = [...document.querySelectorAll('#app main h1, #app main h2, #app main h3')];
     return headings.find(isOnScreen)
         ?? headings.filter(h => h.getBoundingClientRect().bottom <= headerBottom()).at(-1)
         ?? headings[0]
@@ -171,7 +172,10 @@ function pageOf(address) {
 }
 
 function showTarget(fragment, isNewPage) {
-    const target = fragment ? document.getElementById(decodeFragment(fragment)) : null;
+    // Within #app, where Blazor renders: index.html's fallback (#120) is outside it,
+    // hidden, with a heading of its own.
+    const found = fragment ? document.getElementById(decodeFragment(fragment)) : null;
+    const target = found?.closest('#app') ? found : null;
 
     if (target) {
         // scroll-behavior and scroll-padding-top in app.css apply: smooth unless the
@@ -179,7 +183,7 @@ function showTarget(fragment, isNewPage) {
         target.scrollIntoView();
         focusWithoutScrolling(target.matches('h1, h2, h3') ? target : target.querySelector('h1, h2, h3') ?? target);
     } else if (isNewPage) {
-        focusWithoutScrolling(document.querySelector('h1'));
+        focusWithoutScrolling(document.querySelector('#app h1'));
     }
 }
 

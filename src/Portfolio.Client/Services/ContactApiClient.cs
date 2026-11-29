@@ -49,9 +49,12 @@ public sealed class ContactApiClient
             {
                 // A 400 without field errors, such as the API's "not valid JSON", has
                 // nothing to show beside a field. As Invalid with an empty list, the form
-                // cleared and showed nothing at all.
+                // cleared and showed nothing at all. Null entries are dropped: System.Text.Json
+                // on .NET 8 does not enforce the list's non-nullable elements, and the form
+                // reading one threw while rendering, replacing the page with the error panel (#120).
                 var problem = await response.Content.ReadFromJsonAsync<ErrorResponse>(cancellationToken);
-                return problem?.Errors is { Count: > 0 } errors
+                var errors = problem?.Errors?.OfType<ValidationError>().ToList() ?? [];
+                return errors.Count > 0
                     ? ContactSendResult.Invalid(errors)
                     : ContactSendResult.Failed;
             }

@@ -46,12 +46,27 @@ public class ContactApiClientTests
     [InlineData("""{"message":"Request body was not valid JSON."}""")]
     [InlineData("""{"errors":[]}""")]
     [InlineData("""{"errors":null}""")]
+    [InlineData("""{"errors":[null]}""")]
+    [InlineData("""{"errors":[null,null]}""")]
     public async Task BadRequestWithoutFieldErrors_IsFailed(string body)
     {
         // Invalid with nothing to show beside a field left the form blank.
         var result = await SendAsync(HttpStatusCode.BadRequest, body);
 
         Assert.Equal(ContactSendStatus.Failed, result.Status);
+    }
+
+    [Fact]
+    public async Task BadRequestWithNullAmongFieldErrors_CarriesOnlyTheRealOnes()
+    {
+        // The form reads each error's field; a null one threw while rendering (#120).
+        var result = await SendAsync(
+            HttpStatusCode.BadRequest,
+            """{"errors":[null,{"field":"Email","message":"That doesn't look like an email address."}]}""");
+
+        Assert.Equal(ContactSendStatus.Invalid, result.Status);
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(nameof(ContactRequest.Email), error.Field);
     }
 
     [Fact]
