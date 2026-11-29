@@ -11,3 +11,9 @@
 #fallback[hidden] {
     display: block;
 }
+
+/* Reloading would not help, and with nothing to rewrite its link it goes to the home
+   page (#125 review). */
+.fallback-retry {
+    display: none;
+}

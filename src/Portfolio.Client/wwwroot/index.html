@@ -41,20 +41,30 @@
 </head>
 
 <body>
+    <div id="app">
+        <svg class="loading-progress">
+            <circle r="40%" cx="50%" cy="50%" />
+            <circle r="40%" cx="50%" cy="50%" />
+        </svg>
+        <div class="loading-progress-text"></div>
+    </div>
+
     <!--
         Shown whenever the app cannot run, and hidden otherwise: without JavaScript by
         css/noscript.css, which loads only then, and when Blazor fails to start by
         js/boot.js (#120) - WebAssembly blocked, as by iOS Lockdown Mode or Edge's strict
         security mode, or a download that failed. It links to things that work without
-        the app rather than to its pages, which need it too.
+        the app rather than to its pages, which need it too. After #app, so the app's skip
+        link stays first in the page.
     -->
     <main id="fallback" class="container fallback" hidden>
         <h1 tabindex="-1">Oliwer Karlsson</h1>
         <p>
             Fullstack developer in Gothenburg. This site is built with Blazor
             WebAssembly, which needs JavaScript and WebAssembly, and it could not start
-            here. If the connection dropped, <a href="" class="fallback-reload">reloading</a>
-            may help. Meanwhile, here is where to find my work:
+            here.<span class="fallback-retry"> If the connection dropped,
+            <a href="" class="fallback-reload">reloading</a> may help.</span> Meanwhile,
+            here is where to find my work:
         </p>
         <ul>
             <li><a href="https://vararmaten.vercel.app">Väm</a>, a map of Gothenburg's food trucks, in soft launch (<a href="https://github.com/Ollie1994/whereisfood">source</a>)</li>
@@ -65,18 +75,11 @@
         <p>Or email me at <a href="mailto:oliwer.carlsson.jobb@gmail.com">oliwer.carlsson.jobb@gmail.com</a>.</p>
     </main>
 
-    <div id="app">
-        <svg class="loading-progress">
-            <circle r="40%" cx="50%" cy="50%" />
-            <circle r="40%" cx="50%" cy="50%" />
-        </svg>
-        <div class="loading-progress-text"></div>
-    </div>
-
-    <!-- role="alert": announced when Blazor shows it, which is the only sign of an
-         error elsewhere on the page (#120). -->
+    <!-- role="alert", so the only sign of an error elsewhere on the page is announced
+         (#120). js/boot.js puts .error-text back each time it is shown, which is
+         what reliably triggers the announcement. -->
     <div id="blazor-error-ui" role="alert">
-        An unhandled error has occurred.
+        <span class="error-text">An unhandled error has occurred.</span>
         <a href="" class="reload">Reload</a>
         <!-- A button, not an <a> without href, so it can be reached by keyboard. Blazor
              finds it by the dismiss class alone. -->

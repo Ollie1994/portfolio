@@ -18,26 +18,47 @@
 // browser gives up on it.
 (() => {
     const attempts = 3;
+    const fallback = document.getElementById('fallback');
+    const app = document.getElementById('app');
 
     const showFallback = () => {
-        const fallback = document.getElementById('fallback');
         if (!fallback || !fallback.hidden) {
             return;
         }
 
-        document.getElementById('app')?.setAttribute('hidden', '');
-
-        // <base href="/"> resolves the link's empty href to the home page.
-        const reload = fallback.querySelector('.fallback-reload');
-        if (reload) {
-            reload.href = location.href;
-        }
-
+        app?.setAttribute('hidden', '');
         fallback.hidden = false;
 
         // So a screen reader starts reading here, rather than the page staying silent.
         fallback.querySelector('h1')?.focus();
     };
+
+    // Reloads the page as it is. Its href, empty in index.html, would go to the home
+    // page (<base href="/">), and the current address would not reload one with a
+    // #fragment: the browser only scrolls to it (#125 review).
+    const reload = fallback?.querySelector('.fallback-reload');
+    if (reload) {
+        reload.href = location.href;
+        reload.addEventListener('click', event => {
+            event.preventDefault();
+            location.reload();
+        });
+    }
+
+    // role="alert" is read out reliably when its text changes, less so when a hidden
+    // one is shown, which is all Blazor does to the error bar (VoiceOver with Safari is
+    // the known gap; #125 review). So the text is put back each time the bar is shown.
+    const bar = document.getElementById('blazor-error-ui');
+    const barText = bar?.querySelector('.error-text');
+    if (bar && barText) {
+        const message = barText.textContent;
+        new MutationObserver(() => {
+            if (bar.style.display === 'block') {
+                barText.textContent = '';
+                setTimeout(() => { barText.textContent = message; }, 100);
+            }
+        }).observe(bar, { attributes: true, attributeFilter: ['style'] });
+    }
 
     addEventListener('unhandledrejection', event => {
         const message = String(event.reason?.message ?? event.reason);
@@ -83,5 +104,13 @@
     Blazor.start({
         loadBootResource: (type, name, defaultUri, integrity) =>
             type === 'dotnetjs' ? defaultUri : download(defaultUri, integrity),
+    }).then(() => {
+        // A start that succeeded after all, once the fallback showed. Not seen on .NET 8,
+        // where a download that gave up is not tried again (measured, #125 review), but
+        // the app must never run hidden behind the fallback if a later runtime retries.
+        if (fallback && !fallback.hidden) {
+            fallback.hidden = true;
+            app?.removeAttribute('hidden');
+        }
     });
 })();
