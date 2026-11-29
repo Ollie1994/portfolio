@@ -12,7 +12,7 @@ namespace Portfolio.Tests.Content;
 /// its own address. Three things the catalogue cannot generate still have to agree with
 /// it, and these tests keep them in step: each page's @page route (a route must be a
 /// constant), checked in both directions, the routes in staticwebapp.config.json, and the
-/// static sitemap.xml. The &lt;noscript&gt; links in index.html are kept in step by hand and
+/// static sitemap.xml. The fallback links in index.html are kept in step by hand and
 /// not tested.
 /// </summary>
 public class ProjectCatalogTests

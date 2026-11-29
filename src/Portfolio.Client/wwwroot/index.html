@@ -41,32 +41,6 @@
 </head>
 
 <body>
-    <!--
-        Without JavaScript nothing below renders, on any route: the project pages need
-        it too, so this links to things that work without it rather than to them.
-
-        Not covered: browsers that run JavaScript but block WebAssembly, such as iOS
-        Lockdown Mode or Edge's strict security mode. <noscript> does not apply there,
-        so those visitors still get the spinner and then the error bar.
-    -->
-    <noscript>
-        <main class="container noscript">
-            <h1>Oliwer Karlsson</h1>
-            <p>
-                Fullstack developer in Gothenburg. This site is built with Blazor
-                WebAssembly, so it needs JavaScript to run. Without it, here is where
-                to find my work:
-            </p>
-            <ul>
-                <li><a href="https://vararmaten.vercel.app">Väm</a>, a map of Gothenburg's food trucks, in soft launch (<a href="https://github.com/Ollie1994/whereisfood">source</a>)</li>
-                <li><a href="https://github.com/Ollie1994/portfolio">The source of this site</a></li>
-                <li><a href="https://github.com/Ollie1994/kahoot_clone_v5">A real-time quiz app</a></li>
-                <li><a href="https://github.com/Ollie1994">Everything else on GitHub</a>, and <a href="https://www.linkedin.com/in/oliwer-karlsson-242b38323/">LinkedIn</a></li>
-            </ul>
-            <p>Or email me at <a href="mailto:oliwer.carlsson.jobb@gmail.com">oliwer.carlsson.jobb@gmail.com</a>.</p>
-        </main>
-    </noscript>
-
     <div id="app">
         <svg class="loading-progress">
             <circle r="40%" cx="50%" cy="50%" />
@@ -75,14 +49,46 @@
         <div class="loading-progress-text"></div>
     </div>
 
-    <div id="blazor-error-ui">
-        An unhandled error has occurred.
+    <!--
+        Shown whenever the app cannot run, and hidden otherwise: without JavaScript by
+        css/noscript.css, which loads only then, and when Blazor fails to start by
+        js/boot.js (#120) - WebAssembly blocked, as by iOS Lockdown Mode or Edge's strict
+        security mode, or a download that failed. It links to things that work without
+        the app rather than to its pages, which need it too. After #app, so the app's skip
+        link stays first in the page.
+    -->
+    <main id="fallback" class="container fallback" hidden>
+        <h1 tabindex="-1">Oliwer Karlsson</h1>
+        <p>
+            Fullstack developer in Gothenburg. This site is built with Blazor
+            WebAssembly, which needs JavaScript and WebAssembly, and it could not start
+            here.<span class="fallback-retry"> If the connection dropped,
+            <a href="" class="fallback-reload">reloading</a> may help.</span> Meanwhile,
+            here is where to find my work:
+        </p>
+        <ul>
+            <li><a href="https://vararmaten.vercel.app">Väm</a>, a map of Gothenburg's food trucks, in soft launch (<a href="https://github.com/Ollie1994/whereisfood">source</a>)</li>
+            <li><a href="https://github.com/Ollie1994/portfolio">The source of this site</a></li>
+            <li><a href="https://github.com/Ollie1994/kahoot_clone_v5">A real-time quiz app</a></li>
+            <li><a href="https://github.com/Ollie1994">Everything else on GitHub</a>, and <a href="https://www.linkedin.com/in/oliwer-karlsson-242b38323/">LinkedIn</a></li>
+        </ul>
+        <p>Or email me at <a href="mailto:oliwer.carlsson.jobb@gmail.com">oliwer.carlsson.jobb@gmail.com</a>.</p>
+    </main>
+
+    <!-- role="alert", so the only sign of an error elsewhere on the page is announced
+         (#120). js/boot.js puts .error-text back each time it is shown, which is
+         what reliably triggers the announcement. -->
+    <div id="blazor-error-ui" role="alert">
+        <span class="error-text">An unhandled error has occurred.</span>
         <a href="" class="reload">Reload</a>
         <!-- A button, not an <a> without href, so it can be reached by keyboard. Blazor
              finds it by the dismiss class alone. -->
         <button type="button" class="dismiss" aria-label="Dismiss">×</button>
     </div>
-    <script src="_framework/blazor.webassembly.js"></script>
+    <!-- Started by js/boot.js, so a start that fails shows the fallback instead of
+         loading for good, and a failed download is tried again. -->
+    <script src="_framework/blazor.webassembly.js" autostart="false"></script>
+    <script src="js/boot.js"></script>
 </body>
 
 </html>

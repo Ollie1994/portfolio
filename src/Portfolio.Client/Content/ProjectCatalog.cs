@@ -36,7 +36,7 @@ public sealed record Project(
 /// project page finds its entry by its own address (<see cref="ForPath"/>), so a
 /// page cannot show another project's header. Five static copies are kept in step by
 /// hand: the page's route in staticwebapp.config.json and the sitemap (both checked by
-/// tests), the &lt;noscript&gt; fallback in index.html, the social card in tools/og-image,
+/// tests), the fallback links in index.html (#fallback), the social card in tools/og-image,
 /// and the deep link /projects/vam that the deploy workflow checks after each deploy.
 /// After changing the card, render it and bump ?v= on og:image in index.html, or shared
 /// links keep the old one.

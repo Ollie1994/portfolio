@@ -1,34 +1,19 @@
 /* Loaded only when JavaScript is off, from a <noscript> in index.html. A file rather
-   than inline styles because the CSP sets style-src 'self'. */
+   than inline styles because the CSP sets style-src 'self'. The fallback's own styles
+   are in app.css, since js/boot.js shows it too when the app cannot start (#120). */
 
 /* The Blazor loading indicator would otherwise spin forever. */
 #app {
     display: none;
 }
 
-.noscript {
-    padding-block: clamp(3rem, 9vw, 6rem);
+/* Hidden until it is needed, and without JavaScript it always is. */
+#fallback[hidden] {
+    display: block;
 }
 
-.noscript > * {
-    max-width: min(40rem, 100%);
-}
-
-.noscript ul {
-    padding-left: 1.25rem;
-}
-
-.noscript li {
-    margin-bottom: .5rem;
-}
-
-/* The list items are sentences, and app.css underlines only links inside <p>. */
-.noscript li a {
-    text-decoration: underline;
-}
-
-/* The email address has nowhere to break; with a larger font it ran past a narrow
-   screen (#111). */
-.noscript a {
-    overflow-wrap: anywhere;
+/* Reloading would not help, and with nothing to rewrite its link it goes to the home
+   page (#125 review). */
+.fallback-retry {
+    display: none;
 }

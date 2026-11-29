@@ -321,6 +321,43 @@ main:has(> .section-alt:last-child) + .site-footer {
     color: var(--text-faint);
 }
 
+/* The fallback in index.html, for when the app cannot run: shown by noscript.css
+   without JavaScript, and by js/boot.js when Blazor fails to start (#120). Here rather
+   than in noscript.css, which loads only in the first case. */
+.fallback {
+    padding-block: clamp(3rem, 9vw, 6rem);
+}
+
+.fallback > * {
+    max-width: min(40rem, 100%);
+}
+
+.fallback ul {
+    padding-left: 1.25rem;
+}
+
+.fallback li {
+    margin-bottom: .5rem;
+}
+
+/* The list items are sentences, and links are underlined only inside <p>. */
+.fallback li a {
+    text-decoration: underline;
+}
+
+/* The email address has nowhere to break; with a larger font it ran past a narrow
+   screen (#111). */
+.fallback a {
+    overflow-wrap: anywhere;
+}
+
+/* The same failure, less usefully: Blazor shows its error bar for some failed starts,
+   and the fallback says more. !important because Blazor shows the bar with an inline
+   style. */
+#fallback:not([hidden]) ~ #blazor-error-ui {
+    display: none !important;
+}
+
 /* ==========================================================================
    Blazor framework UI
    ========================================================================== */
