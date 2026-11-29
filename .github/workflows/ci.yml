@@ -25,6 +25,8 @@ jobs:
   build-and-test:
     name: Build and Test
     runs-on: ubuntu-latest
+    # The default is six hours. The longest of 59 recent runs took 191 seconds (#122).
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,6 +44,23 @@ jobs:
 
       - name: Build and test
         uses: ./.github/actions/build-and-test
+
+      # Nothing else builds or tests the JavaScript in wwwroot/js, and a broken file fails
+      # quietly: NavigationFocus catches the error and only logs it, so focus after
+      # navigation stops working with nothing to see, and a broken boot.js leaves Blazor
+      # never started. This proves each file at least parses (#122). The modules the app
+      # imports are checked as modules, the rest as scripts.
+      - name: Check the JavaScript parses
+        run: |
+          for file in src/Portfolio.Client/wwwroot/js/*.js; do
+            echo "Checking $file"
+            if grep -qE '^export ' "$file"; then
+              cp "$file" "$RUNNER_TEMP/check.mjs"
+              node --check "$RUNNER_TEMP/check.mjs"
+            else
+              node --check "$file"
+            fi
+          done
 
       - name: Check formatting
         # EnforceCodeStyleInBuild is off so style never fails a local build.
@@ -61,25 +80,55 @@ jobs:
       # - Not covered by that: indirect packages (NuGetAuditMode is set to "direct" in
       #   Directory.Build.props), and the WorkerExtensions project the Functions SDK generates for
       #   the host's extensions, which is outside the solution and exempt from
-      #   warnings-as-errors. This step lists both, after the build has generated it,
-      #   and turns a finding into a warning on the run. dotnet list exits 0 when it
-      #   finds something, so a finding used to sit in a green log; pipefail makes a
+      #   warnings-as-errors. This step lists every package of both, after the build has
+      #   generated it, and turns an advisory into a warning on the run. dotnet list exits 0
+      #   when it finds something, so a finding used to sit in a green log; pipefail makes a
       #   scan that fails to run fail the step instead of passing as a clean one.
-      - name: Check indirect and host extension packages for advisories
+      #
+      # dotnet list ignores NuGetAuditSuppress, which restore honours, so an advisory
+      # suppressed on purpose is left out here (#122). Otherwise the first suppression
+      # would put a warning on every run, saying to merge a pull request that will never
+      # come, and a later real advisory would land unnoticed inside it.
+      - name: Check every package for advisories, indirect and host extensions included
+        env:
+          SOLUTION: Portfolio.sln
+          EXTENSIONS_UNDER: src/Portfolio.Api/obj/Release
+          # Any project of the solution: they all import Directory.Build.props.
+          SUPPRESSIONS_FROM: src/Portfolio.Api/Portfolio.Api.csproj
         run: |
           set -o pipefail
           # Quiet and allowed to find nothing, so the message below says why the step failed.
-          extensions=$(find src/Portfolio.Api/obj/Release -name WorkerExtensions.csproj 2>/dev/null | head -n 1 || true)
+          extensions=$(find "$EXTENSIONS_UNDER" -name WorkerExtensions.csproj 2>/dev/null | head -n 1 || true)
           if [ -z "$extensions" ]; then
-            echo "::error::No generated WorkerExtensions.csproj under src/Portfolio.Api/obj/Release, so the host's extensions cannot be checked."
+            echo "::error::No generated WorkerExtensions.csproj under $EXTENSIONS_UNDER, so the host's extensions cannot be checked."
             exit 1
           fi
 
           {
-            dotnet list Portfolio.sln package --vulnerable --include-transitive
+            dotnet list "$SOLUTION" package --vulnerable --include-transitive
             dotnet list "$extensions" package --vulnerable --include-transitive
           } | tee vulnerable.txt
 
-          if grep -q 'has the following vulnerable packages' vulnerable.txt; then
-            echo "::warning title=Vulnerable package::A package this site or its Functions host depends on has a known advisory. See this step's log; the fix is usually Dependabot's security pull request, or a newer version of the package that brings it in. A .NET 8 framework package gets no more fixes: see the README's advisory section."
+          # Advisory addresses, lowercased: what was found, and what is suppressed.
+          advisories() { { grep -oiE 'https://github\.com/advisories/GHSA(-[0-9a-z]{4}){3}' "$1" || true; } | tr '[:upper:]' '[:lower:]' | sort -u; }
+          dotnet msbuild "$SUPPRESSIONS_FROM" -getItem:NuGetAuditSuppress > suppressions.json
+          advisories vulnerable.txt > found.txt
+          advisories suppressions.json > suppressed.txt
+
+          # A finding whose address could not be read must not pass as no finding.
+          if grep -q 'has the following vulnerable packages' vulnerable.txt && [ ! -s found.txt ]; then
+            echo "::warning title=Vulnerable package::dotnet list reported a vulnerable package, but no advisory address could be read from its output. See this step's log."
+            exit 0
+          fi
+
+          if [ -n "$(comm -12 found.txt suppressed.txt)" ]; then
+            echo "Found, and suppressed on purpose in Directory.Build.props:"
+            comm -12 found.txt suppressed.txt
+          fi
+
+          unsuppressed=$(comm -23 found.txt suppressed.txt)
+          if [ -n "$unsuppressed" ]; then
+            echo "Not suppressed:"
+            echo "$unsuppressed"
+            echo "::warning title=Vulnerable package::A package this site or its Functions host depends on has a known advisory that is not suppressed: $(echo $unsuppressed). See this step's log; the fix is usually Dependabot's security pull request, or a newer version of the package that brings it in. A .NET 8 framework package gets no more fixes: see the README's advisory section."
           fi

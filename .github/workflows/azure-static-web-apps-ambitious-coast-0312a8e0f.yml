@@ -34,6 +34,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     name: Test
+    # The default is six hours, holding the concurrency group, and with it this pull
+    # request's preview close, all that time. The longest of 60 recent runs took 48
+    # seconds (#122).
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,6 +72,9 @@ jobs:
         !github.event.pull_request.head.repo.fork))
     runs-on: ubuntu-latest
     name: Build and Deploy Job
+    # The longest of 59 recent runs took 173 seconds. Room for the site check's retries:
+    # twelve rounds of requests that may each wait 30 seconds (#122).
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: write # the action comments the preview URL on the pull request
@@ -127,6 +134,9 @@ jobs:
       #   - each has the Content-Security-Policy, so the config's headers are in effect too
       #   - each has a Last-Modified from this deploy, not the one it replaced
       #   - /index.html redirects to / rather than being a second address (#112)
+      #   - every script in wwwroot/js is served as JavaScript (#122): nothing else would
+      #     notice one missing, as boot.js starts Blazor and the others give focus after
+      #     navigation and close the phone menu. Found in the checkout, so a new one counts
       #   - an API answers, with the validation the site expects: an invalid message gets
       #     400 naming the three fields, with the API's own nosniff and no-store
       #     headers, and without the Application Insights Request-Context header (#112).
@@ -183,6 +193,18 @@ jobs:
               echo "GET /no-such-page-deploy-check answered $code; expected 404 with the app."
               return 1
             fi
+
+            for file in src/Portfolio.Client/wwwroot/js/*.js; do
+              path="/js/${file##*/}"
+              served=$(curl -s -m 30 -o /dev/null -w '%{http_code} %{content_type}' "$SITE$path") || served=000
+              case "$served" in
+                "200 "*javascript*) ;;
+                *)
+                  echo "GET $path answered '$served'; expected 200 with a JavaScript content type."
+                  return 1
+                  ;;
+              esac
+            done
 
             # curl gives the redirect as an absolute address, whatever form SWA sends.
             redirect=$(curl -s -m 30 -o /dev/null -w '%{http_code} %{redirect_url}' "$SITE/index.html") || redirect=000
