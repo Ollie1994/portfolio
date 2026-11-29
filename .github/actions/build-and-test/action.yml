@@ -22,15 +22,30 @@ runs:
       # here does not by itself mean anything was verified. This step gates both
       # merges to main and deploys, so it asserts a non-zero passed count rather
       # than trusting the exit code.
+      #
+      # Twice (#122): as the API runs, with culture data, and as the browser runs the
+      # client, with InvariantGlobalization. Portfolio.Shared runs in both, and code
+      # there that depends on culture data (Normalize, a culture-aware comparison)
+      # makes them disagree with no error at all. PORTFOLIO_EXPECT_INVARIANT tells
+      # GlobalizationModeTests which mode the run should be in, so a second run that
+      # silently kept culture data fails rather than passing twice over the same thing.
       shell: bash
       run: |
         set -o pipefail
-        dotnet test Portfolio.sln --configuration Release --no-build --verbosity normal | tee test-output.txt
-        # Matches the summary at either verbosity: "     Passed: 31" at normal,
-        # "Passed!  - Failed: 0, Passed: 31" at minimal. A zero-test run prints
-        # neither, and "Passed: 0" fails the [1-9] anchor. One count is enough while
-        # there is one test project; a second would need its own.
-        if ! grep -Eq 'Passed: +[1-9][0-9]*' test-output.txt; then
-          echo "::error::No tests passed - either none were discovered or all were skipped, so nothing was verified."
-          exit 1
-        fi
+        run_tests() {
+          local label="$1"; shift
+          echo "::group::Tests $label"
+          env "$@" dotnet test Portfolio.sln --configuration Release --no-build --verbosity normal | tee test-output.txt
+          echo "::endgroup::"
+          # Matches the summary at either verbosity: "     Passed: 31" at normal,
+          # "Passed!  - Failed: 0, Passed: 31" at minimal. A zero-test run prints
+          # neither, and "Passed: 0" fails the [1-9] anchor. One count is enough while
+          # there is one test project; a second would need its own.
+          if ! grep -Eq 'Passed: +[1-9][0-9]*' test-output.txt; then
+            echo "::error::No tests passed $label - either none were discovered or all were skipped, so nothing was verified."
+            exit 1
+          fi
+        }
+
+        run_tests "with culture data" PORTFOLIO_EXPECT_INVARIANT=0
+        run_tests "without culture data, as in the browser" DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 PORTFOLIO_EXPECT_INVARIANT=1

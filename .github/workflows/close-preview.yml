@@ -43,6 +43,10 @@ jobs:
       !github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     name: Close Pull Request Job
+    # The default is six hours, holding the concurrency group the deploys of this pull
+    # request also use. The longest of 40 recent runs took 38 seconds; the check below
+    # can take about six minutes when the preview is slow to go (#122).
+    timeout-minutes: 15
     # Reading the pull request's comments, for the preview's address (below). Nothing
     # is written, and nothing from the pull request is checked out or run.
     permissions:
