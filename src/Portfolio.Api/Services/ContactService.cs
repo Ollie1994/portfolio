@@ -49,8 +49,12 @@ public sealed class ContactService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // Checked before validation, so a bot is told it succeeded and never learns
-        // which of its fields were wrong.
+        // Checked before validation (#123). So a filled Website answers "sent" while an
+        // empty request gets field errors, and the response gives the field away; but it is
+        // in the public form anyway, labelled "Leave this empty", so a bot author learns
+        // nothing new. It is a filter for bots that fill every field without looking, not
+        // a secret. This order is what lets the log below say whether the rest was valid:
+        // checked after validation, an invalid submission would get its 400 first.
         if (!string.IsNullOrWhiteSpace(request.Website))
         {
             // Whether the rest would have passed, and nothing of what was sent. The form
@@ -94,7 +98,7 @@ public sealed class ContactService
     /// bills per message with no free allowance, which makes an anonymous public
     /// endpoint a billable amplifier; SendGrid withdrew its free tier in 2025.
     /// Logging has a genuine 5 GB/month free grant and a daily cap, so it
-    /// degrades instead of invoicing. See CLAUDE.md.
+    /// degrades instead of invoicing.
     ///
     /// Note this deliberately records personal data — name, address and message
     /// body — for the retention period configured on the resource. That is the
@@ -108,7 +112,7 @@ public sealed class ContactService
         // worker to the Functions host: customDimensions in Application Insights
         // carries only host metadata (Category, InvocationId, LogLevel...), and
         // the template values are flattened into the message text. Verified by
-        // inspecting a real trace - see CLAUDE.md.
+        // inspecting a real trace.
         //
         // Serialising to JSON keeps the fields machine-readable, and JSON
         // escaping means submitted content cannot corrupt the structure the way

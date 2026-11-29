@@ -1,20 +1,20 @@
 {
-    "version": "2.0",
-    "logging": {
-        "applicationInsights": {
-            "samplingSettings": {
-                "isEnabled": false
-            },
-            "enableDependencyTracking": false,
-            "httpAutoCollectionOptions": {
-                "enableResponseHeaderInjection": false
-            }
-        },
-        "logLevel": {
-            "default": "Warning",
-            "Function": "Information",
-            "Host.Results": "Information",
-            "Host.Aggregator": "Information"
-        }
+  "version": "2.0",
+  "logging": {
+    "applicationInsights": {
+      "samplingSettings": {
+        "isEnabled": false
+      },
+      "enableDependencyTracking": false,
+      "httpAutoCollectionOptions": {
+        "enableResponseHeaderInjection": false
+      }
+    },
+    "logLevel": {
+      "default": "Warning",
+      "Function": "Information",
+      "Host.Results": "Information",
+      "Host.Aggregator": "Information"
     }
+  }
 }

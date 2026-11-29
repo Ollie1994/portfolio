@@ -105,7 +105,7 @@ public static class ProjectCatalog
         Detail: null);
 
     /// <summary>
-    /// In home page order, which is deliberate (see CLAUDE.md): Väm first as the most
+    /// In home page order, which is deliberate: Väm first as the most
     /// current, the quiz last of the finished ones, then the unfinished one.
     /// </summary>
     public static IReadOnlyList<Project> All { get; } = [Vam, Seeding, Portfolio, Quiz, ApplicationTracker];

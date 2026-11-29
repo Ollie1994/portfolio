@@ -49,7 +49,8 @@
          net10.0 project defaults to "all", which would quietly make an advisory
          against any indirect package fail every build too. Indirect packages are
          listed by the CI scan instead, as a warning. Changing this is a decision
-         about the advisory policy: update CLAUDE.md, ci.yml and the README with it. -->
+         about the advisory policy: update ci.yml's scan and the README's advisory
+         section with it. -->
     <NuGetAuditMode>direct</NuGetAuditMode>
 
   </PropertyGroup>

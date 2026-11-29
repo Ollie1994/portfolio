@@ -98,7 +98,7 @@ public class ProjectCatalogTests
     public void Accents_FollowTheRule()
     {
         // One of the four logo colours for a project with a page; neutral grey, and
-        // only grey, for one with nothing to show yet. See CLAUDE.md.
+        // only grey, for one with nothing to show yet. The accent classes in app.css say why.
         Assert.All(ProjectCatalog.All, p =>
         {
             if (p.Detail is null)

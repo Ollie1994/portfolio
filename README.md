@@ -114,8 +114,9 @@ so the endpoint treats every request as hostile input:
   lowercased) in it, is refused. Emoji, including ones newer than the runtime, accented letters
   and Swedish domains still pass; the three tag flags do not in a name. Characters are checked
   whole, so those beyond the basic range, which arrive as two halves, are checked too.
-- **A honeypot field** catches naive bots; their submissions report success, because telling a
-  bot it was detected only helps it adapt.
+- **A honeypot field** catches naive bots, which fill every field: their submissions report
+  success and are discarded. The response doesn't hide the field, which is in the public form
+  anyway, labelled "Leave this empty"; it filters bots that don't look, and isn't a secret.
 
 **Submissions are delivered to Application Insights as structured logs, not by email.** Azure
 Communication Services bills per message with no free allowance, which would make an anonymous

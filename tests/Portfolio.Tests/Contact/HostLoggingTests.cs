@@ -37,7 +37,7 @@ public class HostLoggingTests
     [Fact]
     public void Sampling_IsOff()
     {
-        // A sampled-out trace is a lost message (CLAUDE.md).
+        // Submissions are delivered as traces, so a sampled-out trace is a lost message.
         var sampling = Logging().GetProperty("applicationInsights").GetProperty("samplingSettings");
 
         Assert.False(sampling.GetProperty("isEnabled").GetBoolean());

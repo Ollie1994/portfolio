@@ -24,7 +24,7 @@ public class GlobalizationModeTests
 
     /// <summary>
     /// Measured by the behaviour the rule exists for: without culture data, Normalize
-    /// returns the text unchanged (CLAUDE.md), so an e with a separate acute accent stays
+    /// returns the text unchanged (measured), so an e with a separate acute accent stays
     /// two characters instead of becoming é.
     /// </summary>
     private static bool IsInvariant()
